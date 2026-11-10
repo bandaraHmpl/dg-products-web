@@ -69,7 +69,7 @@ function cld(src, w = 800, square = false) {
 }
 
 // Branded placeholder if an image fails to load
-const IMG_PLACEHOLDER = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#F6E7C9"/><circle cx="100" cy="100" r="54" fill="#D5AD62"/><text x="100" y="116" font-family="Arial" font-weight="700" font-size="44" text-anchor="middle" fill="#86151B">DG</text></svg>');
+const IMG_PLACEHOLDER = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#E7F3E2"/><circle cx="100" cy="100" r="54" fill="#78B83D"/><text x="100" y="116" font-family="Arial" font-weight="700" font-size="44" text-anchor="middle" fill="#0A4023">DG</text></svg>');
 function imgFallback(el) { el.onerror = null; el.src = IMG_PLACEHOLDER; el.style.objectFit = "cover"; }
 
 // Fills every <img data-cld="key"> and the favicon from IMAGE_PATHS
@@ -84,16 +84,16 @@ function hydrateCloudinaryImages() {
 
 /* ============================================================
    COLOUR SYSTEM
-   Website: Burgundy #86151B, Cream #FFF8ED, Dark Brown #39291F, Gold #D5AD62 (see styles.css)
+   Website: Burgundy #0A4023, Cream #F8FBF5, Dark Brown #213A2B, Gold #78B83D (see styles.css)
    Each product has its own palette [main, secondary, cream tint, accent] used only as accents.
    Add a new product in the admin and pick a preset or custom colours.
    ============================================================ */
 const PRODUCT_PALETTES = {
-  lime:     { label: "Ceylon Lime Pickle: Green, Brown, Cream, Gold", tag: "Natural & Traditional", colors: ["#3F6B2B", "#6B4423", "#F6EDD2", "#D5AD62"] },
+  lime:     { label: "Ceylon Lime Pickle: Green, Brown, Cream, Gold", tag: "Natural & Traditional", colors: ["#3F6B2B", "#6B4423", "#F6EDD2", "#78B83D"] },
   chicken:  { label: "Spicy Chicken Sambal: Chili Red, Deep Brown, Cream, Warm Brown", tag: "Rich & Spicy", colors: ["#C62B1D", "#3B2015", "#FBEDD8", "#8B4E2B"] },
   fish:     { label: "Traditional Fish Sambal: Deep Brown, Rust Red, Cream, Earth Brown", tag: "Traditional & Rich", colors: ["#3E2519", "#A8472B", "#F8EBD6", "#7B5A3C"] },
-  tea:      { label: "Ceylon Cinnamon Tea: Gold, Cinnamon Brown, Cream", tag: "Premium & Elegant", colors: ["#D5AD62", "#8A4B24", "#FFF4DE", "#B98E43"] },
-  cinnamon: { label: "Pure Ceylon Cinnamon Powder: Cinnamon Brown, Tan, Cream, Gold", tag: "Natural & Premium", colors: ["#8A4B24", "#C8A27B", "#FFF1DC", "#D5AD62"] }
+  tea:      { label: "Ceylon Cinnamon Tea: Gold, Cinnamon Brown, Cream", tag: "Premium & Elegant", colors: ["#78B83D", "#8A4B24", "#FFF4DE", "#B98E43"] },
+  cinnamon: { label: "Pure Ceylon Cinnamon Powder: Cinnamon Brown, Tan, Cream, Gold", tag: "Natural & Premium", colors: ["#8A4B24", "#C8A27B", "#FFF1DC", "#78B83D"] }
 };
 
 function lum(hex) {
@@ -109,7 +109,7 @@ function paletteFor(p) {
 function paletteStyle(p) {
   const [a, b, c, d] = paletteFor(p);
   const dk = lum(a) <= lum(b) ? a : b, lt = dk === a ? b : a;
-  return `--p-a:${a};--p-b:${b};--p-c:${c};--p-d:${d};--p-dk:${dk};--p-lt:${lt};--p-on:${lum(a) > 0.35 ? "#39291F" : "#ffffff"}`;
+  return `--p-a:${a};--p-b:${b};--p-c:${c};--p-d:${d};--p-dk:${dk};--p-lt:${lt};--p-on:${lum(a) > 0.35 ? "#213A2B" : "#ffffff"}`;
 }
 function getCategoryName(cat) {
   const map = { traditional: "catTraditional", spiced: "catSpiced", special: "catSpecial", sambal: "catSambal", tea: "catTea", spice: "catSpice" };

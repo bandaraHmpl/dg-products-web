@@ -80,7 +80,7 @@
   border-left: 3px solid transparent;
   flex: 0 0 auto;
 }
-#admin-dashboard-backdrop .dashboard-tab-btn:hover { background: rgba(134, 21, 27, 0.05); }
+#admin-dashboard-backdrop .dashboard-tab-btn:hover { background: rgba(10, 64, 35, 0.05); }
 #admin-dashboard-backdrop .dashboard-tab-btn.active {
   border-left-color: var(--color-brand-primary);
   border-bottom-color: transparent;
@@ -363,7 +363,7 @@
 .admin-help-card p { margin: 4px 0 0; }
 #admin-dashboard-backdrop .dashboard-tabs { display: flex; }
 
-.admin-add-btn { min-height: 44px; font-weight: 700; background: #D5AD62; color: #3a2a10; border-color: #D5AD62; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.admin-add-btn { min-height: 44px; font-weight: 700; background: #78B83D; color: #3a2a10; border-color: #78B83D; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
 .admin-add-btn:hover { background: #e2bd75; }
 
 .admin-page-head { margin-bottom: 14px; }
@@ -375,7 +375,7 @@
 
 /* stat cards are clickable shortcuts */
 button.admin-stat-card { text-align: left; font: inherit; cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }
-button.admin-stat-card:hover, button.admin-stat-card:focus-visible { transform: translateY(-2px); border-color: var(--color-brand-primary); box-shadow: 0 6px 16px rgba(134,21,27,.12); outline: none; }
+button.admin-stat-card:hover, button.admin-stat-card:focus-visible { transform: translateY(-2px); border-color: var(--color-brand-primary); box-shadow: 0 6px 16px rgba(10, 64, 35,.12); outline: none; }
 
 /* search */
 .admin-list-toolbar { justify-content: flex-start; }
@@ -400,7 +400,7 @@ button.admin-stat-card:hover, button.admin-stat-card:focus-visible { transform: 
 .admin-switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
 .admin-switch input:checked + .admin-switch-track { background: #4a8a3a; }
 .admin-switch input:checked + .admin-switch-track::after { transform: translateX(16px); }
-.admin-switch input:focus-visible + .admin-switch-track { outline: 3px solid rgba(134,21,27,.35); outline-offset: 2px; }
+.admin-switch input:focus-visible + .admin-switch-track { outline: 3px solid rgba(10, 64, 35,.35); outline-offset: 2px; }
 .admin-switch-text { color: var(--color-text-muted); }
 
 /* form sections */
