@@ -3162,3 +3162,100 @@ h1, h2, h3, h4, p, li, .card-title, .card-excerpt, .contact-info-text, .detail-t
 
 /* ===== End Responsive Branding ===== */
 
+/* ===== DG PRODUCTS - Responsive Loading Screens ===== */
+
+/* Intro splash */
+
+.splash-logo-container {
+  width: 240px;
+  height: 240px;
+}
+
+.splash-logo-img {
+  width: 82%;
+  height: 82%;
+}
+
+.splash-brand-title {
+  font-size: 2.5rem;
+}
+
+.splash-loader-bar {
+  width: 190px;
+  height: 4px;
+}
+
+/* Page-to-page loader */
+
+.pl-logo {
+  width: 160px;
+  height: 160px;
+}
+
+.pl-logo img {
+  width: 82%;
+  height: 82%;
+}
+
+.pl-ring {
+  inset: -18px;
+}
+
+.pl-bar {
+  width: 200px;
+  height: 4px;
+}
+
+/* Mobile loading screens */
+
+@media (max-width: 768px) {
+  .splash-logo-container {
+    width: 210px;
+    height: 210px;
+  }
+
+  .splash-brand-title {
+    font-size: 1.875rem;
+  }
+
+  .splash-loader-bar {
+    width: 180px;
+  }
+
+  .pl-logo {
+    width: 150px;
+    height: 150px;
+  }
+
+  .pl-ring {
+    inset: -16px;
+  }
+
+  .pl-bar {
+    width: 185px;
+  }
+}
+
+/* Small mobile screens */
+
+@media (max-width: 360px) {
+  .splash-logo-container {
+    width: 195px;
+    height: 195px;
+  }
+
+  .splash-brand-title {
+    font-size: 1.65rem;
+  }
+
+  .pl-logo {
+    width: 140px;
+    height: 140px;
+  }
+
+  .pl-bar {
+    width: 170px;
+  }
+}
+
+/* ===== End Responsive Loading Screens ===== */

@@ -4,13 +4,14 @@
    - products + reviews storage, language / currency
    - header + footer (injected here, so they exist in ONE place only)
    - page-to-page loading animation
-   - press and hold the footer logo for 7 seconds => admin.html
+   - tap the footer logo four times within 2 seconds => admin.html
    Page scripts use DG.ready(fn) and listen to the "dg:rerender" event
    (fired after language / currency changes).
    ============================================================ */
 
 /* Icons: Lucide (https://lucide.dev) - ISC License. Inlined SVG paths, no network needed. */
 const ICON_PATHS = {
+  "log-out": "<path d=\"M10 17l5-5-5-5\"/><path d=\"M15 12H3\"/><path d=\"M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4\"/>",
   "phone": "<path d=\"M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z\"/>",
   "mail": "<rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\"/> <path d=\"m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7\"/>",
   "map-pin": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/> <circle cx=\"12\" cy=\"10\" r=\"3\"/>",
@@ -582,30 +583,44 @@ function toggleMobileMenu() {
   btn.innerHTML = icon(open ? "x" : "menu", 20);
 }
 
-/* ---------- Secret admin: press and hold the FOOTER logo for 7 seconds ---------- */
-const ADMIN_HOLD_MS = 7000;
+/* ---------- Secret admin: four quick footer logo taps ---------- */
 
-function bindAdminLongPress() {
+const ADMIN_TAP_COUNT = 4;
+const ADMIN_TAP_WINDOW_MS = 2000;
+
+function bindAdminQuickTap() {
   document.querySelectorAll(".secret-admin-trigger").forEach(el => {
-    let timer = null;
-    let fired = false;
+    let tapCount = 0;
+    let firstTapTime = 0;
 
-    const start = (e) => {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
-      fired = false;
-      clearTimeout(timer);
-      timer = setTimeout(() => { fired = true; goTo("admin.html"); }, ADMIN_HOLD_MS);
-    };
-    const cancel = () => clearTimeout(timer);
-
-    el.addEventListener("pointerdown", start);
-    ["pointerup", "pointerleave", "pointercancel"].forEach(t => el.addEventListener(t, cancel));
-    // stops the phone's "save image / open link" menu from popping up during the hold
-    el.addEventListener("contextmenu", e => e.preventDefault());
-    // after a successful hold, the release must not also count as a normal tap
     el.addEventListener("click", e => {
-      if (fired) { e.preventDefault(); e.stopPropagation(); fired = false; }
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (e.button !== 0) return;
+
+      const now = performance.now();
+
+      if (
+        tapCount === 0 ||
+        now - firstTapTime > ADMIN_TAP_WINDOW_MS
+      ) {
+        tapCount = 0;
+        firstTapTime = now;
+      }
+
+      tapCount++;
+
+      if (tapCount >= ADMIN_TAP_COUNT) {
+        tapCount = 0;
+        firstTapTime = 0;
+        goTo("admin.html");
+      }
     }, true);
+
+    el.addEventListener("contextmenu", e => {
+      e.preventDefault();
+    });
   });
 }
 
@@ -679,7 +694,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".curr-opt-btn").forEach(btn =>
     btn.addEventListener("click", () => setCurrency(btn.getAttribute("data-curr"))));
   document.getElementById("mobile-menu-btn")?.addEventListener("click", toggleMobileMenu);
-  bindAdminLongPress();
+  bindAdminQuickTap();
   bindPageTransitions();
 
   // side dock: tap the globe to open, pick a language / currency, it folds away again
