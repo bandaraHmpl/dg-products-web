@@ -216,6 +216,7 @@ async function initializeAdminFirebase() {
       );
 
       adminAuthorized = allowed;
+      resetAdminAboutSession();
 
       if (allowed) {
         showAdminLoginError("");
@@ -243,6 +244,7 @@ async function initializeAdminFirebase() {
       }
     }, error => {
       console.error("Firebase auth state error:", error);
+      resetAdminAboutSession();
 
       adminAuthReady = false;
       adminAuthorized = false;
@@ -522,6 +524,17 @@ function switchAdminTab(tab) {
   if (reviewsTab) {
     reviewsTab.style.display =
       tab === "reviews" ? "block" : "none";
+  }
+
+  const aboutTab = $("admin-tab-about-content");
+
+  if (aboutTab) {
+    aboutTab.style.display =
+      tab === "about" ? "block" : "none";
+  }
+
+  if (tab === "about") {
+    openAdminAboutManager();
   }
 
   if (tab === "list") renderAdminProductsList();
@@ -2141,4 +2154,46 @@ function syncProductImageControls() {
     const element = $(id);
     if (element) element.disabled = busy;
   });
+}
+
+
+/* ===== DYNAMIC ABOUT US MANAGEMENT ===== */
+
+let adminAboutModule = null;
+
+async function openAdminAboutManager() {
+    if (!adminAuthorizedNow()) return;
+
+    const uid = firebaseAuth.currentUser.uid;
+
+    try {
+        adminAboutModule =
+            adminAboutModule ||
+            await import("./admin-about.js");
+
+        if (!adminAuthorizedNow() ||
+            firebaseAuth.currentUser.uid !== uid) {
+            return;
+        }
+
+        await adminAboutModule.openAboutManager(
+            adminAuthorizedNow
+        );
+
+    } catch (error) {
+        console.error("About Us manager error:", error);
+
+        const status = $("about-upload-status");
+
+        if (status) {
+            status.textContent =
+                "Could not initialize About Us manager.";
+        }
+    }
+}
+
+function resetAdminAboutSession() {
+    if (adminAboutModule) {
+        adminAboutModule.resetAboutManager();
+    }
 }

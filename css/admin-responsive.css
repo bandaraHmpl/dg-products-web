@@ -701,3 +701,297 @@ body[data-page="admin"] .side-dock { z-index: 2500; }          /* above the dash
         gap: 10px;
     }
 }
+
+
+/* About Us Management Interface */
+
+.admin-about-manager {
+    display: grid;
+    gap: 24px;
+    width: 100%;
+    min-width: 0;
+}
+
+.admin-about-section {
+    padding: 22px;
+    border: 1px solid #dce6da;
+    border-radius: 16px;
+    background: #ffffff;
+    min-width: 0;
+}
+
+.admin-about-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.admin-about-heading h4 {
+    color: #0a4023;
+    font-size: 19px;
+    margin: 0;
+}
+
+.admin-about-heading span {
+    font-size: 13px;
+    color: #526657;
+}
+
+.admin-about-hint {
+    color: #65736a;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 8px 0 16px;
+}
+
+.admin-about-photo-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.admin-about-photo-grid:empty {
+    display: none;
+}
+
+.admin-about-cert-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.admin-about-cert-card,
+.admin-about-photo-card {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid #dce6da;
+    border-radius: 12px;
+    min-width: 0;
+}
+
+.admin-about-cert-card h5 {
+    font-size: 15px;
+    color: #0a4023;
+    margin: 0;
+}
+
+.admin-about-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #f0f5ef;
+    color: #65736a;
+    text-align: center;
+    font-size: 13px;
+    padding: 8px;
+    box-sizing: border-box;
+}
+
+.admin-about-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.admin-about-upload {
+    display: grid;
+    gap: 12px;
+    padding: 18px;
+    border: 2px dashed #c7d8c3;
+    border-radius: 12px;
+    background: #f8fbf7;
+    min-width: 0;
+}
+
+.admin-about-upload label {
+    font-weight: 700;
+    color: #0a4023;
+}
+
+.admin-about-manager input[type="file"] {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    font-size: 13px;
+    padding: 10px;
+    border: 1px solid #dce6da;
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+
+.admin-about-manager small {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #65736a;
+}
+
+.admin-about-primary,
+.admin-about-remove {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 12px 14px;
+    border-radius: 9px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: normal;
+    box-sizing: border-box;
+}
+
+.admin-about-primary {
+    color: #ffffff;
+    background: #0a4023;
+    border: 1px solid #0a4023;
+}
+
+.admin-about-remove {
+    color: #b42318;
+    background: #fff5f5;
+    border: 1px solid #f1c6c6;
+}
+
+.admin-about-manager button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.admin-about-progress {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.admin-about-progress[hidden] {
+    display: none;
+}
+
+.admin-about-progress progress {
+    flex: 1;
+    min-width: 0;
+    height: 12px;
+    accent-color: #0a4023;
+}
+
+.admin-about-status {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    margin: 0;
+}
+
+.admin-about-status:empty {
+    display: none;
+}
+
+.admin-about-save-area {
+    display: grid;
+    gap: 8px;
+    justify-items: end;
+}
+
+.admin-about-save {
+    max-width: 320px;
+}
+
+@media (max-width: 600px) {
+
+    .admin-about-manager {
+        gap: 16px;
+    }
+
+    .admin-about-section {
+        padding: 14px;
+        border-radius: 12px;
+    }
+
+    .admin-about-photo-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .admin-about-cert-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .admin-about-upload {
+        padding: 12px;
+    }
+
+    .admin-about-save {
+        max-width: none;
+    }
+
+    .admin-about-save-area {
+        justify-items: stretch;
+    }
+}
+
+
+/* Dynamic About Us Galleries */
+
+.admin-about-photo-grid {
+    grid-template-columns:
+        repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+
+.admin-about-cert-grid {
+    grid-template-columns:
+        repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+.admin-about-photo-grid:empty,
+.admin-about-cert-grid:empty {
+    display: none;
+}
+
+.admin-about-photo-card,
+.admin-about-cert-card {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.admin-about-cert-card .admin-about-preview {
+    aspect-ratio: 3 / 4;
+}
+
+.admin-about-title-input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #dce6da;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 14px;
+    box-sizing: border-box;
+}
+
+.admin-about-card-actions {
+    display: grid;
+    gap: 8px;
+}
+
+@media (max-width: 600px) {
+
+    .admin-about-photo-grid {
+        grid-template-columns:
+            repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+    }
+
+    .admin-about-cert-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

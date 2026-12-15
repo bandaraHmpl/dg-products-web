@@ -108,6 +108,13 @@
             <span id="admin-pending-review-badge" class="admin-badge-count" style="display:none;">0</span>
           </button>
           <button type="button" class="dashboard-tab-btn" data-tab="form" id="admin-form-tab-btn" hidden>Add / Edit Product</button>
+
+          <button type="button" class="dashboard-tab-btn" data-tab="about">
+            <span class="tab-main">
+              <i data-icon="image" data-size="20"></i>
+              <span>About Us</span>
+            </span>
+          </button>
         </nav>
 
         <!-- Main Content -->
@@ -351,6 +358,142 @@
               </div>
             </form>
           </div>
+
+          <!-- About Us Management -->
+          <div id="admin-tab-about-content" style="display:none;">
+            <div class="admin-page-head">
+              <div>
+                <h4 class="admin-page-title">About Us Management</h4>
+                <p class="admin-page-sub">
+                  Manage business photos and certificates.
+                </p>
+              </div>
+            </div>
+
+            <div id="admin-about-editor">
+              <div class="admin-about-manager">
+
+  <section class="admin-about-section">
+
+    <div class="admin-about-heading">
+      <h4>Business Photos</h4>
+      <span id="about-photo-count">0 photos</span>
+    </div>
+
+    <p class="admin-about-hint">
+      Upload and manage your business photos.
+    </p>
+
+    <div id="about-photo-list"
+         class="admin-about-photo-grid"></div>
+
+    <div class="admin-about-upload">
+
+      <label for="about-photo-files">
+        Select Business Photos
+      </label>
+
+      <input type="file"
+             id="about-photo-files"
+             accept="image/jpeg,image/png,image/webp"
+             multiple>
+
+      <small>
+        Select multiple images.
+        JPG, PNG or WEBP. Maximum 5 MB per image.
+      </small>
+
+      <button type="button"
+              id="about-upload-photos"
+              class="admin-about-primary"
+              disabled>
+        Add Business Photos
+      </button>
+
+    </div>
+
+  </section>
+
+  <section class="admin-about-section">
+
+    <div class="admin-about-heading">
+      <h4>Business Certificates</h4>
+      <span id="about-cert-count">0 certificates</span>
+    </div>
+
+    <p class="admin-about-hint">
+      Upload genuine certificates suitable for public viewing.
+      Each certificate can have its own title.
+    </p>
+
+    <div id="about-cert-list"
+         class="admin-about-cert-grid"></div>
+
+    <div class="admin-about-upload">
+
+      <label for="about-cert-files">
+        Select Business Certificates
+      </label>
+
+      <input type="file"
+             id="about-cert-files"
+             accept="image/jpeg,image/png,image/webp"
+             multiple>
+
+      <small>
+        Select multiple certificate images.
+        JPG, PNG or WEBP. Maximum 5 MB per image.
+        Remove private information before uploading.
+      </small>
+
+      <button type="button"
+              id="about-upload-certs"
+              class="admin-about-primary"
+              disabled>
+        Add Certificates
+      </button>
+
+    </div>
+
+  </section>
+
+  <div id="about-upload-progress-wrap"
+       class="admin-about-progress"
+       hidden>
+
+    <progress id="about-upload-progress"
+              value="0"
+              max="100"></progress>
+
+    <span id="about-upload-percent">0%</span>
+
+  </div>
+
+  <p id="about-upload-status"
+     class="admin-about-status"
+     role="status"
+     aria-live="polite"></p>
+
+  <div class="admin-about-save-area">
+
+    <button type="button"
+            id="about-save-btn"
+            class="admin-about-primary admin-about-save"
+            disabled>
+      Save About Us Changes
+    </button>
+
+    <small>
+      Save changes to update the public About Us page.
+    </small>
+
+  </div>
+
+</div>
+            </div>
+          </div>
+
+
 
           <!-- Customer Reviews -->
           <div id="admin-tab-reviews-content" style="display:none;">

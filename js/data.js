@@ -30,8 +30,8 @@ const BRAND_INFO = {
 const CLOUDINARY_CLOUD_NAME = "s5fbg7fh";
 
 const IMAGE_PATHS = {
-  logoPng: "v1797330990/logo.png",
-  logoJpeg: "v1797330990/logo.png",
+  logoPng: "images/logo.png",
+  logoJpeg: "images/logo.png",
   product1: "food/spices",
   product2: "food/fish-vegetables",
   product3: "food/dessert",

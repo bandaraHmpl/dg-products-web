@@ -128,3 +128,105 @@ DG.ready(() => {
   initShopFab();
   window.addEventListener("dg:rerender", renderHeroShowcase);
 });
+
+/* ============================================================
+   Dynamic Home About Gallery
+   ============================================================ */
+
+let homeAboutUnsubscribe = null;
+
+function renderHomeAboutGallery(content) {
+    const gallery = document.getElementById(
+        "home-about-gallery"
+    );
+
+    if (!gallery) return;
+
+    const layout = gallery.closest(".about-grid");
+
+    const photos = Array.isArray(content?.photos)
+        ? content.photos.slice(0, 3)
+        : [];
+
+    gallery.replaceChildren();
+
+    function syncLayout() {
+        const count = gallery.children.length;
+
+        gallery.hidden = count === 0;
+        gallery.dataset.count = String(count);
+
+        layout?.classList.toggle(
+            "about-no-photos",
+            count === 0
+        );
+    }
+
+    photos.forEach((url, index) => {
+        const link = document.createElement("a");
+
+        link.className = "about-gallery-item";
+        link.href = "about.html";
+
+        const alt =
+            `DG PRODUCTS - Business Photo ${index + 1}`;
+
+        link.setAttribute("aria-label", alt);
+
+        const image = document.createElement("img");
+
+        image.alt = alt;
+        image.loading = "lazy";
+        image.decoding = "async";
+
+        image.addEventListener("error", () => {
+            link.remove();
+            syncLayout();
+        }, { once: true });
+
+        link.appendChild(image);
+        gallery.appendChild(link);
+
+        image.src = cld(
+            url,
+            index === 0 ? 1200 : 800
+        );
+    });
+
+    syncLayout();
+}
+
+async function initializeHomeAboutGallery() {
+    renderHomeAboutGallery({ photos: [] });
+
+    try {
+        const { subscribeAboutContent } =
+            await import("./firestore-about.js");
+
+        if (homeAboutUnsubscribe) {
+            homeAboutUnsubscribe();
+        }
+
+        homeAboutUnsubscribe = subscribeAboutContent(
+            content => {
+                renderHomeAboutGallery(content);
+            },
+            error => {
+                console.error(
+                    "Home About gallery load failed:",
+                    error
+                );
+            }
+        );
+
+    } catch (error) {
+        console.error(
+            "Home About gallery initialization failed:",
+            error
+        );
+    }
+}
+
+DG.ready(() => {
+    initializeHomeAboutGallery();
+});
