@@ -7,7 +7,8 @@
 
 // Firebase Admin Authentication
 const ADMIN_UIDS = new Set([
-  "8XdPmN4TFteXsDrP1Zm4DihfSp72",
+  "8XdPmN4TFteXsDrP1Zm4DihfSp72", // Developer Admin
+  "xpDJ6ie5rYQqJjOPm1cMlrhLOXp2", // Client Admin
 ]);
 
 // Firestore product functions
