@@ -110,15 +110,23 @@ function renderProductDetail(product) {
   const available = isProductAvailable(product);
   const waUrl = generateWhatsAppOrderUrl(product, currentDetailQuantity);
 
-  const galleryImgs = product.gallery && product.gallery.length > 0
-    ? product.gallery
-    : [product.image, IMAGE_PATHS.product1, IMAGE_PATHS.product2];
+  const galleryImgs = [...new Set([
+    product.image,
+    ...(Array.isArray(product.gallery) ? product.gallery : [])
+  ].filter(url => typeof url === "string" && url.trim()))];
+
+  const galleryEscape = value => String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 
   let thumbsHtml = "";
   galleryImgs.forEach((imgSrc, idx) => {
     thumbsHtml += `
-      <div class="detail-thumb ${idx === 0 ? 'active' : ''}" data-img-src="${cld(imgSrc, 1000)}">
-        <img src="${cld(imgSrc, 200, true)}" alt="Thumbnail ${idx + 1}" onerror="imgFallback(this)" />
+      <div class="detail-thumb ${idx === 0 ? 'active' : ''}" data-img-src="${galleryEscape(cld(imgSrc, 1000))}">
+        <img src="${galleryEscape(cld(imgSrc, 200, true))}" alt="Thumbnail ${idx + 1}" onerror="imgFallback(this)" />
       </div>
     `;
   });
@@ -175,7 +183,7 @@ function renderProductDetail(product) {
         <div class="detail-main-image-wrap">
           <img
             id="pdp-main-image"
-            src="${cld(product.image, 1000)}"
+            src="${galleryEscape(cld(product.image, 1000))}"
             alt="${localizedName}"
             class="detail-main-image"
             onerror="imgFallback(this)"

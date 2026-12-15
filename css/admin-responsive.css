@@ -517,3 +517,187 @@ body[data-page="admin"] .side-dock { z-index: 2500; }          /* above the dash
   transform: none;
   will-change: auto;
 }
+
+/* ============================================================
+   ADMIN PRODUCT IMAGE UPLOAD
+   ============================================================ */
+
+.admin-image-upload {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+    margin-bottom: 18px;
+    border: 2px dashed #b8cdb8;
+    border-radius: 12px;
+    background: #f8fbf5;
+    min-width: 0;
+}
+
+.admin-upload-heading {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0a4023;
+}
+
+.admin-image-upload input[type="file"] {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    font-size: 0.85rem;
+}
+
+#form-prod-upload-btn {
+    align-self: flex-start;
+    min-height: 44px;
+}
+
+#form-prod-upload-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+#form-prod-upload-progress {
+    display: block;
+    width: 100%;
+    height: 12px;
+    accent-color: #0a4023;
+}
+
+#form-prod-upload-status {
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+}
+
+.admin-image-preview-wrap {
+    text-align: center;
+}
+
+#form-prod-image-preview {
+    width: auto;
+    max-width: 100%;
+    max-height: 240px;
+    object-fit: contain;
+    border-radius: 10px;
+    border: 1px solid #dce6d8;
+    background: #ffffff;
+}
+
+.admin-image-upload [hidden] {
+    display: none !important;
+}
+
+@media (max-width: 600px) {
+    .admin-image-upload {
+        padding: 12px;
+        gap: 10px;
+    }
+
+    #form-prod-upload-btn {
+        width: 100%;
+    }
+
+    #form-prod-image-preview {
+        max-height: 200px;
+    }
+}
+
+
+/* ===== UNIFIED PRODUCT IMAGE MANAGER ===== */
+
+.admin-unified-images {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 12px;
+}
+
+.admin-unified-image-card {
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid #dce6d8;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.admin-unified-image-card.is-main {
+    border: 2px solid #15803d;
+    background: #f0fdf4;
+}
+
+.admin-unified-image-card img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+    background: #f8fbf5;
+    border-radius: 8px;
+}
+
+.admin-unified-image-label {
+    padding: 8px 0;
+    text-align: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #0a4023;
+}
+
+.admin-unified-image-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+}
+
+.admin-unified-image-actions button {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 8px 4px;
+    border: 1px solid #b8cdb8;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #0a4023;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.admin-unified-image-actions button[data-action="main"]:not(:disabled) {
+    background: #0a4023;
+    color: #ffffff;
+    border-color: #0a4023;
+}
+
+.admin-unified-image-card.is-main
+.admin-unified-image-actions button[data-action="main"]:disabled {
+    background: #dcfce7;
+    color: #15803d;
+    border-color: #86efac;
+    opacity: 1;
+    cursor: default;
+}
+
+.admin-unified-image-actions button[data-action="remove"] {
+    color: #b91c1c;
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.admin-unified-image-actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .admin-unified-images {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+}

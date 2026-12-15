@@ -201,7 +201,47 @@
                   <span data-i18n="a_s2">2. Photo</span>
                 </h5>
                 <div class="form-group">
-                  <label class="form-label" for="form-prod-image"><span data-i18n="a_lImage">Photo name or link</span></label>
+                  <div class="admin-image-upload" id="admin-image-upload">
+
+  <div class="admin-upload-heading">
+    Upload product photos
+  </div>
+
+  <p class="form-hint">
+    Choose an image from your phone or computer.
+    JPG, JPEG, PNG or WEBP. Maximum 5 MB.
+  </p>
+
+  <input type="file"
+         id="form-prod-image-file" multiple
+         class="form-control"
+         accept="image/jpeg,image/png,image/webp">
+
+  <button type="button"
+          id="form-prod-upload-btn"
+          class="btn-primary">
+    Upload Images
+  </button>
+
+  <div id="form-prod-upload-progress-wrap" hidden>
+    <progress id="form-prod-upload-progress"
+              value="0"
+              max="100"></progress>
+  </div>
+
+  <p id="form-prod-upload-status"
+     role="status"
+     aria-live="polite"></p>
+
+  <div id="form-prod-images-list"
+     class="admin-unified-images"></div>
+
+<p id="form-prod-images-count" class="form-hint">
+    0 / 6 images
+</p>
+
+</div>
+<label class="form-label" for="form-prod-image"><span data-i18n="a_lImage">Photo name or link</span></label>
                   <input type="text" id="form-prod-image" class="form-control" placeholder="e.g. dg/chicken-sambal or https://res.cloudinary.com/...">
                   <p class="form-hint"><span data-i18n="a_hImage">Paste the image name from Cloudinary, or a full image link. Leave empty to use the default photo.</span></p>
                 </div>

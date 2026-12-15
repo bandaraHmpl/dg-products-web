@@ -485,6 +485,9 @@ function closeAdminDashboard() {
 }
 
 function switchAdminTab(tab) {
+  if (tab !== "form") {
+    adminImageUploadVersion++;
+  }
   if (!adminAuthorizedNow()) return;
 
   setAdminNav(false);
@@ -1206,6 +1209,7 @@ window.editProductInAdmin = function(id) {
 
   $("form-prod-main").checked = Boolean(product.main);
 
+  loadProductImages(product);
   adminEditingName = product.name?.en || "";
 
   refreshFormTitle();
@@ -1245,6 +1249,7 @@ window.deleteProductInAdmin = async function(id) {
 
 // Product Form
 function resetAdminProductForm() {
+  resetProductImageUpload();
   $("admin-product-edit-form")?.reset();
 
   if ($("form-prod-id")) {
@@ -1256,6 +1261,14 @@ function resetAdminProductForm() {
 }
 
 async function handleSaveProductForm(event) {
+  event.preventDefault();
+
+  if (adminProductSaving) return;
+  if (adminImageUploading) {
+    event.preventDefault();
+    showToast("Please wait until the image upload finishes.");
+    return;
+  }
   event.preventDefault();
 
   if (!adminAuthorizedNow()) {
@@ -1305,8 +1318,7 @@ async function handleSaveProductForm(event) {
 
   const image =
     $("form-prod-image").value.trim() ||
-    previous?.image ||
-    IMAGE_PATHS.product1;
+    "images/logo.png";
 
   const descEn = $("form-prod-desc-en").value.trim();
 
@@ -1318,17 +1330,10 @@ async function handleSaveProductForm(event) {
 
   const addInfoEn = $("form-prod-addinfo-en").value.trim();
 
-  const gallery = previous?.gallery?.length
-    ? [...previous.gallery]
-    : [
-        image,
-        IMAGE_PATHS.product1,
-        IMAGE_PATHS.product2
-      ];
-
-  if (gallery[0] !== image) {
-    gallery[0] = image;
-  }
+  const gallery = [...new Set([
+    image,
+    ...adminProductImages.slice(1)
+  ].filter(Boolean))];
 
   const productData = {
     ...(previous || {}),
@@ -1367,12 +1372,9 @@ async function handleSaveProductForm(event) {
     return;
   }
 
-  const submitButton = $("admin-product-edit-form")
-    ?.querySelector('[type="submit"]');
-
-  if (submitButton) {
-    submitButton.disabled = true;
-  }
+  adminProductSaving = true;
+  syncProductImageControls();
+  renderProductImages();
 
   try {
     await firestoreProducts.saveFirestoreProduct(
@@ -1394,9 +1396,9 @@ async function handleSaveProductForm(event) {
       "Could not save product. Please try again."
     );
   } finally {
-    if (submitButton) {
-      submitButton.disabled = false;
-    }
+    adminProductSaving = false;
+    syncProductImageControls();
+    renderProductImages();
   }
 }
 
@@ -1793,3 +1795,350 @@ DG.ready(() => {
     adminRerender
   );
 });
+
+
+/* ============================================================
+   ADMIN PRODUCT IMAGE UPLOAD
+   ============================================================ */
+
+
+
+/* ===== UNIFIED PRODUCT IMAGE FUNCTIONALITY ===== */
+
+const MAX_PRODUCT_IMAGES = 6;
+
+let adminImageUploading = false;
+let adminProductSaving = false;
+let adminImageUploadVersion = 0;
+let adminProductImages = [];
+
+function cleanProductImages(images) {
+  return [...new Set(
+    images
+      .filter(url => typeof url === "string")
+      .map(url => url.trim())
+      .filter(Boolean)
+  )];
+}
+
+function renderProductImages() {
+  const list = $("form-prod-images-list");
+  const count = $("form-prod-images-count");
+
+  if (!list || !count) return;
+
+  list.replaceChildren();
+
+  adminProductImages.forEach((url, index) => {
+    const card = document.createElement("div");
+
+    card.className =
+      "admin-unified-image-card" +
+      (index === 0 ? " is-main" : "");
+
+    const img = document.createElement("img");
+    img.alt = `Product photo ${index + 1}`;
+    img.loading = "lazy";
+    img.onerror = () => imgFallback(img);
+    img.src = cld(url, 350);
+
+    const label = document.createElement("div");
+    label.className = "admin-unified-image-label";
+
+    label.textContent =
+      index === 0 ? "Main Image" : `Photo ${index + 1}`;
+
+    const actions = document.createElement("div");
+    actions.className = "admin-unified-image-actions";
+
+    const controls = [
+      [
+        "main",
+        index === 0 ? "Main Image" : "Set as Main",
+        index === 0 ? "Current main image" : "Set as main image",
+        index === 0
+      ],
+      ["remove", "Remove", "Remove image", false]
+    ];
+
+    controls.forEach(([action, text, title, disabled]) => {
+      const button = document.createElement("button");
+
+      button.type = "button";
+      button.dataset.action = action;
+      button.textContent = text;
+      button.title = title;
+      button.setAttribute("aria-label", title);
+      button.disabled = disabled || adminImageUploading || adminProductSaving;
+
+      button.addEventListener("click", () => {
+        changeProductImageOrder(action, index);
+      });
+
+      actions.appendChild(button);
+    });
+
+    card.append(img, label, actions);
+    list.appendChild(card);
+  });
+
+  count.textContent =
+    `${adminProductImages.length} / ${MAX_PRODUCT_IMAGES} images`;
+}
+
+function syncMainProductImage() {
+  const input = $("form-prod-image");
+
+  if (input) {
+    input.value = adminProductImages[0] || "";
+  }
+
+  renderProductImages();
+}
+
+function changeProductImageOrder(action, index) {
+  if (!adminAuthorizedNow() || adminImageUploading || adminProductSaving) return;
+
+  if (index < 0 || index >= adminProductImages.length) return;
+
+  if (action === "remove") {
+    adminProductImages.splice(index, 1);
+
+  } else if (action === "main" && index > 0) {
+    const selected = adminProductImages.splice(index, 1)[0];
+    adminProductImages.unshift(selected);
+  }
+
+  syncMainProductImage();
+}
+function updateProductImagePreview() {
+  if (adminImageUploading || adminProductSaving) return;
+  const input = $("form-prod-image");
+
+  if (!input) return;
+
+  const url = input.value.trim();
+
+  adminProductImages = cleanProductImages([
+    url,
+    ...adminProductImages.slice(1)
+  ]);
+
+  syncMainProductImage();
+}
+
+function resetProductImageUpload() {
+  adminImageUploadVersion++;
+  adminProductImages = [];
+
+  const fileInput = $("form-prod-image-file");
+  const progress = $("form-prod-upload-progress");
+  const wrap = $("form-prod-upload-progress-wrap");
+  const status = $("form-prod-upload-status");
+
+  if (fileInput) fileInput.value = "";
+  if (progress) progress.value = 0;
+  if (wrap) wrap.hidden = true;
+  if (status) status.textContent = "";
+
+  renderProductImages();
+}
+
+function loadProductImages(product) {
+  resetProductImageUpload();
+
+  adminProductImages = cleanProductImages([
+    product.image,
+    ...(Array.isArray(product.gallery)
+      ? product.gallery
+      : [])
+  ]);
+
+  syncMainProductImage();
+}
+
+async function handleProductImageUpload() {
+  if (!adminAuthorizedNow()) {
+    showToast("Admin authorization required.");
+    return;
+  }
+
+  if (adminImageUploading || adminProductSaving) return;
+
+  const fileInput = $("form-prod-image-file");
+  const urlInput = $("form-prod-image");
+  const button = $("form-prod-upload-btn");
+  const progress = $("form-prod-upload-progress");
+  const wrap = $("form-prod-upload-progress-wrap");
+  const status = $("form-prod-upload-status");
+
+  const files = Array.from(fileInput.files || []);
+
+  if (!files.length) {
+    status.style.color = "#b91c1c";
+    status.textContent = "Please select images first.";
+    return;
+  }
+
+  if (files.length > MAX_PRODUCT_IMAGES) {
+    status.style.color = "#b91c1c";
+    status.textContent = "Maximum 6 images allowed.";
+    return;
+  }
+
+  const version = ++adminImageUploadVersion;
+
+  const uploadedImages = [];
+
+  adminImageUploading = true;
+  syncProductImageControls();
+
+  progress.value = 0;
+  wrap.hidden = false;
+
+  status.style.color = "#0a4023";
+  status.textContent = "Preparing images...";
+
+  renderProductImages();
+
+  try {
+    const { uploadImage, validateImage } =
+      await import("./cloudinary-upload.js");
+
+    // Validate all files before uploading any.
+    files.forEach(file => validateImage(file));
+
+    // Sequential upload preserves file order.
+    for (let i = 0; i < files.length; i++) {
+      if (
+        version !== adminImageUploadVersion ||
+        !adminAuthorizedNow()
+      ) return;
+
+      const result = await uploadImage(
+        files[i],
+        percent => {
+          if (version !== adminImageUploadVersion) return;
+
+          progress.value =
+            ((i + percent / 100) / files.length) * 100;
+
+          status.textContent =
+            `Uploading ${i + 1} of ${files.length}: ${percent}%`;
+        }
+      );
+
+      if (
+        version !== adminImageUploadVersion ||
+        !adminAuthorizedNow()
+      ) return;
+
+      uploadedImages.push(result.url);
+    }
+
+    // Replace the image set only after all uploads succeed.
+    adminProductImages = cleanProductImages(uploadedImages);
+
+    syncMainProductImage();
+
+    progress.value = 100;
+
+    status.style.color = "#15803d";
+
+    status.textContent =
+      `${uploadedImages.length} image(s) uploaded successfully. Save product to apply changes.`;
+
+    fileInput.value = "";
+
+    showToast("Product images uploaded successfully.");
+
+  } catch (error) {
+    if (version === adminImageUploadVersion) {
+      wrap.hidden = true;
+      status.style.color = "#b91c1c";
+
+      status.textContent =
+        `${error.message || "Upload failed."} Existing product images unchanged.`;
+    }
+
+    console.error("Product image upload failed:", error);
+
+  } finally {
+    adminImageUploading = false;
+    syncProductImageControls();
+
+    renderProductImages();
+  }
+}
+
+function initProductImageUpload() {
+  const button = $("form-prod-upload-btn");
+  const urlInput = $("form-prod-image");
+  const fileInput = $("form-prod-image-file");
+
+  if (!button || !urlInput || !fileInput) return;
+
+  button.addEventListener(
+    "click",
+    handleProductImageUpload
+  );
+
+  urlInput.addEventListener(
+    "change",
+    updateProductImagePreview
+  );
+
+  fileInput.addEventListener("change", () => {
+    const status = $("form-prod-upload-status");
+    const files = Array.from(fileInput.files || []);
+
+    status.style.color = "#0a4023";
+
+    status.textContent = files.length
+      ? `${files.length} image(s) selected. Main image: ${files[0].name}. Uploading will replace the current photo set.`
+      : "";
+  });
+
+  renderProductImages();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener(
+    "DOMContentLoaded",
+    initProductImageUpload,
+    { once: true }
+  );
+} else {
+  initProductImageUpload();
+}
+
+
+/* ===== PRODUCT IMAGE OPERATION LOCK ===== */
+
+function syncProductImageControls() {
+  const busy = adminImageUploading || adminProductSaving;
+
+  [
+    "form-prod-image-file",
+    "form-prod-upload-btn",
+    "form-prod-image"
+  ].forEach(id => {
+    const element = $(id);
+    if (element) element.disabled = busy;
+  });
+
+  const submitButton = $("admin-product-edit-form")
+    ?.querySelector('[type="submit"]');
+
+  if (submitButton) {
+    submitButton.disabled = busy;
+  }
+
+  [
+    "admin-back-btn",
+    "admin-cancel-form-btn"
+  ].forEach(id => {
+    const element = $(id);
+    if (element) element.disabled = busy;
+  });
+}
