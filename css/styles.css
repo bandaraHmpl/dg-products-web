@@ -3082,3 +3082,83 @@ h1, h2, h3, h4, p, li, .card-title, .card-excerpt, .contact-info-text, .detail-t
   -webkit-backdrop-filter: none;
   opacity: 1;
 }
+
+/* ===== DG PRODUCTS - Responsive Branding ===== */
+
+.brand-lockup {
+  gap: 12px;
+  align-items: center;
+}
+
+.brand-logo-img {
+  width: 80px;
+  height: 80px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.brand-name {
+  font-size: 2.125rem;
+  white-space: nowrap;
+}
+
+.footer-brand-col .brand-logo-img {
+  width: 90px;
+  height: 90px;
+}
+
+.footer-brand-col .brand-name {
+  font-size: 2.125rem;
+}
+
+@media (max-width: 768px) {
+  .brand-logo-img {
+    width: 76px;
+    height: 76px;
+  }
+
+  .brand-name {
+    font-size: 1.6875rem;
+  }
+
+  .brand-lockup {
+    gap: 8px;
+  }
+
+  .footer-brand-col .brand-name {
+    font-size: 2rem;
+  }
+
+  .footer-brand-col .brand-lockup {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 400px) {
+  .header-container .brand-logo-img {
+    width: 68px;
+    height: 68px;
+  }
+
+  .header-container .brand-name {
+    font-size: 1.5rem;
+  }
+
+  .footer-brand-col .brand-name {
+    font-size: clamp(1.4rem, 7vw, 2rem);
+  }
+}
+
+@media (max-width: 360px) {
+  .header-container .brand-logo-img {
+    width: 56px;
+    height: 56px;
+  }
+
+  .header-container .brand-name {
+    font-size: 1.25rem;
+  }
+}
+
+/* ===== End Responsive Branding ===== */
+
