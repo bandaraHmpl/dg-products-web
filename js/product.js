@@ -8,6 +8,93 @@
 let selectedProduct = null;
 let currentDetailQuantity = 1;
 
+let reviewSubmissionInProgress = false;
+
+/* ===== CUSTOMER REVIEW XSS PROTECTION ===== */
+
+function escapeReviewHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+
+/* ===== REVIEW LANGUAGE TRANSLATIONS ===== */
+
+function reviewText(key, count = 0) {
+  const translations = {
+    en: {
+      customer: "Customer review",
+      basedOn: `Based on ${count} customer ${count === 1 ? "review" : "reviews"}`,
+      count: `${count} ${count === 1 ? "review" : "reviews"}`,
+      poor: "Poor",
+      fair: "Fair",
+      average: "Average",
+      good: "Very Good",
+      excellent: "Excellent",
+      name: "e.g. Kasun Fernando",
+      location: "e.g. Colombo, Kandy",
+      title: "Enter a short review title",
+      comment: "Share your experience with this product",
+      required: "Please complete all required fields.",
+      limit: "Review exceeds the allowed character limit.",
+      invalid: "Please select a valid rating.",
+      submitting: "Submitting...",
+      success: "Review submitted successfully. Awaiting approval.",
+      error: "Unable to submit review. Please try again."
+    },
+
+    si: {
+      customer: "පාරිභෝගික සමාලෝචනය",
+      basedOn: `පාරිභෝගික සමාලෝචන ${count}ක් මත පදනම්ව`,
+      count: `සමාලෝචන ${count}`,
+      poor: "දුර්වලයි",
+      fair: "සාමාන්‍යයි",
+      average: "මධ්‍යමයි",
+      good: "ඉතා හොඳයි",
+      excellent: "විශිෂ්ටයි",
+      name: "උදා: කසුන් ප්‍රනාන්දු",
+      location: "උදා: කොළඹ, මහනුවර",
+      title: "කෙටි මාතෘකාවක් ඇතුළත් කරන්න",
+      comment: "මෙම නිෂ්පාදනය පිළිබඳ ඔබේ අත්දැකීම ලියන්න",
+      required: "කරුණාකර අවශ්‍ය සියලු තොරතුරු පුරවන්න.",
+      limit: "අවසර ලත් අක්ෂර සීමාව ඉක්මවා ඇත.",
+      invalid: "කරුණාකර වලංගු ශ්‍රේණිගත කිරීමක් තෝරන්න.",
+      submitting: "යොමු කරමින්...",
+      success: "සමාලෝචනය සාර්ථකව යොමු කරන ලදී. අනුමැතිය බලාපොරොත්තුවෙන් සිටී.",
+      error: "සමාලෝචනය යොමු කළ නොහැක. නැවත උත්සාහ කරන්න."
+    },
+
+    ta: {
+      customer: "வாடிக்கையாளர் மதிப்புரை",
+      basedOn: `${count} வாடிக்கையாளர் மதிப்புரைகளின் அடிப்படையில்`,
+      count: `${count} மதிப்புரைகள்`,
+      poor: "மோசம்",
+      fair: "சுமார்",
+      average: "சராசரி",
+      good: "மிகவும் நல்லது",
+      excellent: "சிறப்பு",
+      name: "உதா: கசுன் பெர்னாண்டோ",
+      location: "உதா: கொழும்பு, கண்டி",
+      title: "சுருக்கமான தலைப்பை உள்ளிடவும்",
+      comment: "இந்தப் பொருள் பற்றிய உங்கள் அனுபவத்தைப் பகிரவும்",
+      required: "தேவையான அனைத்து விவரங்களையும் நிரப்பவும்.",
+      limit: "அனுமதிக்கப்பட்ட எழுத்து வரம்பை மீறியுள்ளது.",
+      invalid: "சரியான மதிப்பீட்டைத் தேர்ந்தெடுக்கவும்.",
+      submitting: "சமர்ப்பிக்கப்படுகிறது...",
+      success: "மதிப்புரை வெற்றிகரமாக சமர்ப்பிக்கப்பட்டது. ஒப்புதலுக்காக காத்திருக்கிறது.",
+      error: "மதிப்புரையை சமர்ப்பிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்."
+    }
+  };
+
+  return translations[currentLanguage]?.[key]
+    || translations.en[key]
+    || key;
+}
+
 function renderProductDetail(product) {
   const container = document.getElementById("product-detail-content");
   if (!container) return;
@@ -55,22 +142,22 @@ function renderProductDetail(product) {
         <div class="testimonial-card">
           <div class="testimonial-top-row">
             <div class="reviewer-profile">
-              <div class="reviewer-avatar-circle">${initial}</div>
+              <div class="reviewer-avatar-circle">${escapeReviewHtml(initial)}</div>
               <div>
-                <div class="reviewer-name">${r.reviewerName}</div>
+                <div class="reviewer-name">${escapeReviewHtml(r.reviewerName)}</div>
                 <div class="reviewer-meta">
-                  <span class="verified-buyer-tag">${icon("badge-check", 14)} ${getTranslation("verifiedBuyer")}</span>
-                  ${locText ? `<span>${locText}</span>` : ""}
+                  <span class="verified-buyer-tag">${reviewText("customer")}</span>
+                  ${locText ? `<span>${escapeReviewHtml(locText)}</span>` : ""}
                 </div>
               </div>
             </div>
-            <span class="testimonial-date tabular">${r.date}</span>
+            <span class="testimonial-date tabular">${escapeReviewHtml(r.date)}</span>
           </div>
           <div class="stars-row" style="margin: 6px 0 4px; font-size:1rem;">
             ${stars}
           </div>
-          <h4 class="testimonial-title">${r.title}</h4>
-          <p class="testimonial-comment">${r.comment}</p>
+          <h4 class="testimonial-title">${escapeReviewHtml(r.title)}</h4>
+          <p class="testimonial-comment">${escapeReviewHtml(r.comment)}</p>
         </div>
       `;
     });
@@ -229,7 +316,7 @@ function renderProductDetail(product) {
                   ${getTranslation("reviewsTitle")}
                 </h3>
                 <p style="font-size:0.85rem; color:var(--color-text-muted);">
-                  ${getTranslation("reviewsBasedOn").replace("{count}", ratingStats.count)}
+                  ${reviewText("basedOn", ratingStats.count)}
                 </p>
               </div>
               <button id="pdp-toggle-write-review-btn" class="btn-secondary" style="font-size:0.85rem; padding:8px 16px;">
@@ -243,7 +330,7 @@ function renderProductDetail(product) {
                 <div class="stars-row">
                   ${renderStarsHtml(Math.round(ratingStats.average))}
                 </div>
-                <span class="rating-subtext tabular">${ratingStats.count} ${getTranslation("verifiedBuyer")}s</span>
+                <span class="rating-subtext tabular">${reviewText("count", ratingStats.count)}</span>
               </div>
 
               <div class="rating-bars-breakdown">
@@ -278,7 +365,7 @@ function renderProductDetail(product) {
                     <button type="button" class="star-input-btn selected" data-star="3" aria-label="3 stars">${icon("star", 28, "star-filled", true)}</button>
                     <button type="button" class="star-input-btn selected" data-star="4" aria-label="4 stars">${icon("star", 28, "star-filled", true)}</button>
                     <button type="button" class="star-input-btn selected" data-star="5" aria-label="5 stars">${icon("star", 28, "star-filled", true)}</button>
-                    <span id="star-picker-hint" class="star-rating-hint">5 - Excellent</span>
+                    <span id="star-picker-hint" class="star-rating-hint">5 - ${reviewText("excellent")}</span>
                   </div>
                   <input type="hidden" id="rev-form-rating" value="5" />
                 </div>
@@ -286,22 +373,22 @@ function renderProductDetail(product) {
                 <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px;">
                   <div class="form-group">
                     <label class="form-label" for="rev-form-name">${getTranslation("lblReviewerName")}</label>
-                    <input type="text" id="rev-form-name" class="form-control" required placeholder="e.g. Kasun Fernando" />
+                    <input type="text" id="rev-form-name" maxlength="80" class="form-control" required placeholder="${reviewText("name")}" />
                   </div>
                   <div class="form-group">
                     <label class="form-label" for="rev-form-location">${getTranslation("lblReviewerLocation")}</label>
-                    <input type="text" id="rev-form-location" class="form-control" placeholder="e.g. Colombo, Kandy" />
+                    <input type="text" id="rev-form-location" maxlength="100" class="form-control" placeholder="${reviewText("location")}" />
                   </div>
                 </div>
 
                 <div class="form-group">
                   <label class="form-label" for="rev-form-title">${getTranslation("lblReviewTitle")}</label>
-                  <input type="text" id="rev-form-title" class="form-control" required placeholder="e.g. Authentic traditional flavor, truly delicious!" />
+                  <input type="text" id="rev-form-title" maxlength="150" class="form-control" required placeholder="${reviewText("title")}" />
                 </div>
 
                 <div class="form-group">
                   <label class="form-label" for="rev-form-comment">${getTranslation("lblReviewComment")}</label>
-                  <textarea id="rev-form-comment" class="form-control" rows="3" required placeholder="How did you enjoy the flavor, aroma, texture, and packaging?"></textarea>
+                  <textarea id="rev-form-comment" maxlength="1000" class="form-control" rows="3" required placeholder="${reviewText("comment")}"></textarea>
                 </div>
 
                 <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:16px;">
@@ -373,11 +460,11 @@ function renderProductDetail(product) {
   const starInput = document.getElementById("rev-form-rating");
   const starHint = document.getElementById("star-picker-hint");
   const ratingLabels = {
-    1: "1 - Poor",
-    2: "2 - Fair",
-    3: "3 - Average",
-    4: "4 - Very Good",
-    5: "5 - Excellent"
+    1: "1 - " + reviewText("poor"),
+    2: "2 - " + reviewText("fair"),
+    3: "3 - " + reviewText("average"),
+    4: "4 - " + reviewText("good"),
+    5: "5 - " + reviewText("excellent")
   };
 
   const resetStarPicker = () => {
@@ -424,39 +511,103 @@ function renderProductDetail(product) {
     });
   });
 
-  reviewForm?.addEventListener("submit", (e) => {
+  reviewForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
 
-    const reviewerName = document.getElementById("rev-form-name")?.value.trim();
-    const location = document.getElementById("rev-form-location")?.value.trim() || "";
-    const title = document.getElementById("rev-form-title")?.value.trim();
-    const comment = document.getElementById("rev-form-comment")?.value.trim();
-    const rating = parseInt(document.getElementById("rev-form-rating")?.value || "5", 10);
+    if (reviewSubmissionInProgress) return;
 
-    const now = new Date();
-    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    const formattedDate = `${months[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+    const reviewerName =
+      document.getElementById("rev-form-name")?.value.trim() || "";
 
-    const newReview = {
-      id: `rev-${Date.now()}`,
-      productId: product.id,
-      reviewerName,
-      location,
-      rating,
-      title,
-      comment,
-      date: formattedDate,
-      status: "pending"
-    };
+    const location =
+      document.getElementById("rev-form-location")?.value.trim() || "";
 
-    productReviews.push(newReview);
-    saveProductReviews();
+    const title =
+      document.getElementById("rev-form-title")?.value.trim() || "";
 
-    writeReviewCard?.classList.remove("open");
-    reviewForm.reset();
-    resetStarPicker();
+    const comment =
+      document.getElementById("rev-form-comment")?.value.trim() || "";
 
-    showToast(getTranslation("reviewPendingNotice"));
+    const rating = Number(
+      document.getElementById("rev-form-rating")?.value
+    );
+
+    if (!reviewerName || !title || !comment) {
+      showToast(reviewText("required"));
+      return;
+    }
+
+    if (
+      reviewerName.length > 80 ||
+      location.length > 100 ||
+      title.length > 150 ||
+      comment.length > 1000
+    ) {
+      showToast(reviewText("limit"));
+      return;
+    }
+
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      showToast(reviewText("invalid"));
+      return;
+    }
+
+    const submitButton =
+      reviewForm.querySelector('button[type="submit"]');
+
+    const originalButtonHtml = submitButton?.innerHTML;
+
+    reviewSubmissionInProgress = true;
+
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = reviewText("submitting");
+    }
+
+    try {
+      const { submitReview } =
+        await import("./firestore-reviews.js");
+
+      await submitReview({
+        productId: product.id,
+        reviewerName,
+        location,
+        title,
+        comment,
+        rating
+      });
+
+      writeReviewCard?.classList.remove("open");
+
+      reviewForm.reset();
+      resetStarPicker();
+
+      showToast(
+        reviewText("success")
+      );
+
+      console.log(
+        "DG PRODUCTS: Review submitted successfully."
+      );
+
+    } catch (error) {
+      console.error(
+        "DG PRODUCTS: Review submission failed:",
+        error
+      );
+
+      showToast(reviewText("error"));
+
+    } finally {
+      reviewSubmissionInProgress = false;
+
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.innerHTML = originalButtonHtml;
+      }
+
+      renderProductPage();
+    }
   });
 }
 
@@ -566,6 +717,16 @@ function updateProductMeta(product) {
 }
 
 function renderProductPage() {
+  if (reviewSubmissionInProgress) return;
+  const reviewDraft = {
+    open: document.getElementById("pdp-write-review-card")?.classList.contains("open") || false,
+    name: document.getElementById("rev-form-name")?.value || "",
+    location: document.getElementById("rev-form-location")?.value || "",
+    title: document.getElementById("rev-form-title")?.value || "",
+    comment: document.getElementById("rev-form-comment")?.value || "",
+    rating: Number(document.getElementById("rev-form-rating")?.value || 5),
+    productId: document.getElementById("rev-form-product-id")?.value
+  };
   const container = document.getElementById("product-detail-content");
   if (!container) return;
 
@@ -586,6 +747,32 @@ function renderProductPage() {
     return;
   }
   renderProductDetail(selectedProduct);
+
+  if (reviewDraft.productId === selectedProduct.id) {
+    const fields = {
+      "rev-form-name": reviewDraft.name,
+      "rev-form-location": reviewDraft.location,
+      "rev-form-title": reviewDraft.title,
+      "rev-form-comment": reviewDraft.comment
+    };
+
+    Object.entries(fields).forEach(([id, value]) => {
+      const field = document.getElementById(id);
+      if (field) field.value = value;
+    });
+
+    const card = document.getElementById("pdp-write-review-card");
+
+    if (reviewDraft.open) {
+      card?.classList.add("open");
+    }
+
+    const rating = Math.min(5, Math.max(1, reviewDraft.rating || 5));
+
+    document.querySelector(
+      `.star-input-btn[data-star="${rating}"]`
+    )?.click();
+  }
   updateProductMeta(selectedProduct);
 }
 

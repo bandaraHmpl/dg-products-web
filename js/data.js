@@ -27,11 +27,11 @@ const BRAND_INFO = {
       or a full image URL. Replace the placeholders below whenever you like.
    The logo stays a local file until you upload it to Cloudinary (then paste its public ID).
    ============================================================ */
-const CLOUDINARY_CLOUD_NAME = "demo";   // <-- your Cloudinary cloud name
+const CLOUDINARY_CLOUD_NAME = "s5fbg7fh";
 
 const IMAGE_PATHS = {
-  logoPng: "images/logo.png",
-  logoJpeg: "images/logo.png",
+  logoPng: "v1797330990/logo.png",
+  logoJpeg: "v1797330990/logo.png",
   product1: "food/spices",
   product2: "food/fish-vegetables",
   product3: "food/dessert",

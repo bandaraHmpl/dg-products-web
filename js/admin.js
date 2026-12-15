@@ -7,8 +7,7 @@
 
 // Firebase Admin Authentication
 const ADMIN_UIDS = new Set([
-  "rgaA87OFDqUm1e3y4PegS478WVk2",
-  "n6XtYzTDPmfXjbNjU8uQxep7xr12"
+  "8XdPmN4TFteXsDrP1Zm4DihfSp72",
 ]);
 
 // Firestore product functions
@@ -463,7 +462,7 @@ async function openAdminDashboard() {
   switchAdminTab("list");
 
   try {
-    await startAdminProductsListener();
+    await Promise.all([startAdminProductsListener(), startAdminReviewsListener()]);
   } catch (error) {
     console.error("Firestore connection failed:", error);
     showToast("Unable to connect to Firestore.");
@@ -471,6 +470,7 @@ async function openAdminDashboard() {
 }
 
 function closeAdminDashboard() {
+  stopAdminReviewsSync();
   if (stopAdminProductsListener) {
     stopAdminProductsListener();
     stopAdminProductsListener = null;
@@ -645,9 +645,10 @@ function renderAdminReviewsList() {
       return 1;
     }
 
-    return String(b.id || "").localeCompare(
-      String(a.id || "")
-    );
+    const timeA = a.createdAt?.toMillis?.() || 0;
+    const timeB = b.createdAt?.toMillis?.() || 0;
+
+    return timeB - timeA;
   });
 
   if (!filtered.length) {
@@ -752,12 +753,12 @@ function renderAdminReviewsList() {
           </span>
           <div class="admin-review-btn-group">
             ${status !== "approved"
-              ? `<button type="button" class="btn-mod-action approve" data-review-action="approve" data-review-id="${adminEscape(review.id)}">${icon("check", 14)} ${adminEscape(approveText)}</button>`
+              ? `<button type="button" class="btn-mod-action approve" ${adminPendingReviewActions.has(review.id) ? "disabled" : ""} data-review-action="approve" data-review-id="${adminEscape(review.id)}">${icon("check", 14)} ${adminEscape(approveText)}</button>`
               : ""}
             ${status !== "rejected"
-              ? `<button type="button" class="btn-mod-action reject" data-review-action="reject" data-review-id="${adminEscape(review.id)}">${icon("x", 14)} ${adminEscape(rejectText)}</button>`
+              ? `<button type="button" class="btn-mod-action reject" ${adminPendingReviewActions.has(review.id) ? "disabled" : ""} data-review-action="reject" data-review-id="${adminEscape(review.id)}">${icon("x", 14)} ${adminEscape(rejectText)}</button>`
               : ""}
-            <button type="button" class="btn-mod-action delete" data-review-action="delete" data-review-id="${adminEscape(review.id)}">
+            <button type="button" class="btn-mod-action delete" ${adminPendingReviewActions.has(review.id) ? "disabled" : ""} data-review-action="delete" data-review-id="${adminEscape(review.id)}">
               ${icon("trash-2", 14)} ${adminEscape(deleteText)}
             </button>
           </div>
@@ -767,62 +768,291 @@ function renderAdminReviewsList() {
   }).join("");
 }
 
-window.approveReview = function(id) {
+/* ===== FIRESTORE ADMIN REVIEW MANAGEMENT ===== */
+
+let firestoreReviews = null;
+let stopAdminReviewsListener = null;
+let adminReviewsLoaded = false;
+let adminReviewsGeneration = 0;
+
+const adminPendingReviewActions = new Set();
+
+async function startAdminReviewsListener() {
   if (!adminAuthorizedNow()) return;
 
-  const review = productReviews.find(r => r.id === id);
-  if (!review) return;
+  const generation = ++adminReviewsGeneration;
 
-  review.status = "approved";
-  saveProductReviews();
-  renderAdminReviewsList();
+  if (stopAdminReviewsListener) {
+    stopAdminReviewsListener();
+    stopAdminReviewsListener = null;
+  }
 
-  showToast(
-    getTranslation(
-      "adminReviewApprovedToast",
-      "Review approved and published!"
-    )
-  );
-};
+  adminReviewsLoaded = false;
+  productReviews = [];
 
-window.rejectReview = function(id) {
-  if (!adminAuthorizedNow()) return;
+  try {
+    firestoreReviews =
+      await import("./firestore-reviews.js");
 
-  const review = productReviews.find(r => r.id === id);
-  if (!review) return;
+    if (
+      !adminAuthorizedNow() ||
+      generation !== adminReviewsGeneration
+    ) {
+      return;
+    }
 
-  review.status = "rejected";
-  saveProductReviews();
-  renderAdminReviewsList();
+    stopAdminReviewsListener =
+      firestoreReviews.listenToAllReviews(
+        reviews => {
+          if (
+            !adminAuthorizedNow() ||
+            generation !== adminReviewsGeneration
+          ) {
+            return;
+          }
 
-  showToast(
-    getTranslation(
-      "adminReviewRejectedToast",
-      "Review rejected."
-    )
-  );
-};
+          productReviews = Array.isArray(reviews)
+            ? reviews
+            : [];
 
-window.deleteReview = function(id) {
-  if (!adminAuthorizedNow()) return;
+          adminReviewsLoaded = true;
 
-  if (!confirm(AT("confirmDelReview", "Delete this review?"))) {
+          updateAdminPendingBadge();
+          renderAdminReviewsList();
+
+          console.log(
+            "DG PRODUCTS: Admin reviews synchronized:",
+            productReviews.length
+          );
+        },
+
+        error => {
+          if (
+            generation !== adminReviewsGeneration
+          ) {
+            return;
+          }
+
+          adminReviewsLoaded = false;
+
+          console.error(
+            "Firestore review loading failed:",
+            error
+          );
+
+          showToast(
+            "Could not load customer reviews."
+          );
+        }
+      );
+
+  } catch (error) {
+    if (
+      generation !== adminReviewsGeneration
+    ) {
+      return;
+    }
+
+    adminReviewsLoaded = false;
+
+    console.error(
+      "Admin reviews initialization failed:",
+      error
+    );
+
+    showToast(
+      "Unable to connect to Firestore reviews."
+    );
+  }
+}
+
+function stopAdminReviewsSync() {
+  adminReviewsGeneration++;
+
+  if (stopAdminReviewsListener) {
+    stopAdminReviewsListener();
+    stopAdminReviewsListener = null;
+  }
+
+  adminReviewsLoaded = false;
+  productReviews = [];
+
+  adminPendingReviewActions.clear();
+
+  const container =
+    $("admin-reviews-list-container");
+
+  if (container) {
+    container.innerHTML = "";
+  }
+
+  const badge =
+    $("admin-pending-review-badge");
+
+  if (badge) {
+    badge.textContent = "0";
+    badge.style.display = "none";
+  }
+
+  [
+    "count-all-reviews",
+    "count-pending-reviews",
+    "count-approved-reviews",
+    "count-rejected-reviews"
+  ].forEach(id => {
+    if ($(id)) $(id).textContent = "0";
+  });
+}
+
+function setReviewActionBusy(id, busy) {
+  document.querySelectorAll(
+    "[data-review-action][data-review-id]"
+  ).forEach(button => {
+    if (button.dataset.reviewId === id) {
+      button.disabled = busy;
+      button.setAttribute(
+        "aria-busy",
+        String(busy)
+      );
+    }
+  });
+}
+
+async function performAdminReviewAction(id, action) {
+  if (!adminAuthorizedNow()) {
+    showToast("Admin authorization required.");
     return;
   }
 
-  productReviews = productReviews.filter(
-    review => review.id !== id
+  if (!adminReviewsLoaded || !firestoreReviews) {
+    showToast("Reviews are still loading. Please wait.");
+    return;
+  }
+
+  if (
+    !["approve", "reject", "delete"].includes(action)
+  ) {
+    return;
+  }
+
+  if (adminPendingReviewActions.has(id)) {
+    return;
+  }
+
+  const review = productReviews.find(
+    item => item.id === id
   );
 
-  saveProductReviews();
-  renderAdminReviewsList();
+  if (!review) {
+    showToast("Review not found.");
+    return;
+  }
 
-  showToast(
-    getTranslation(
-      "adminReviewDeletedToast",
-      "Review permanently deleted."
-    )
-  );
+  if (action === "delete") {
+    if (!confirm(
+      AT("confirmDelReview", "Delete this review?")
+    )) {
+      return;
+    }
+  }
+
+  const generation = adminReviewsGeneration;
+
+  adminPendingReviewActions.add(id);
+  setReviewActionBusy(id, true);
+
+  try {
+    if (action === "approve") {
+      await firestoreReviews.updateReviewStatus(
+        id,
+        "approved"
+      );
+    }
+
+    if (action === "reject") {
+      await firestoreReviews.updateReviewStatus(
+        id,
+        "rejected"
+      );
+    }
+
+    if (action === "delete") {
+      await firestoreReviews.deleteFirestoreReview(id);
+    }
+
+    if (
+      !adminAuthorizedNow() ||
+      generation !== adminReviewsGeneration
+    ) {
+      return;
+    }
+
+    if (action === "approve") {
+      showToast(
+        getTranslation(
+          "adminReviewApprovedToast",
+          "Review approved and published!"
+        )
+      );
+    }
+
+    if (action === "reject") {
+      showToast(
+        getTranslation(
+          "adminReviewRejectedToast",
+          "Review rejected."
+        )
+      );
+    }
+
+    if (action === "delete") {
+      showToast(
+        getTranslation(
+          "adminReviewDeletedToast",
+          "Review permanently deleted."
+        )
+      );
+    }
+
+    console.log(
+      "DG PRODUCTS: Review action completed:",
+      action,
+      id
+    );
+
+  } catch (error) {
+    console.error(
+      "Firestore review action failed:",
+      error
+    );
+
+    if (
+      adminAuthorizedNow() &&
+      generation === adminReviewsGeneration
+    ) {
+      showToast(
+        "Could not update review. Please try again."
+      );
+    }
+
+  } finally {
+    if (generation === adminReviewsGeneration) {
+      adminPendingReviewActions.delete(id);
+      setReviewActionBusy(id, false);
+    }
+  }
+}
+
+window.approveReview = function(id) {
+  return performAdminReviewAction(id, "approve");
+};
+
+window.rejectReview = function(id) {
+  return performAdminReviewAction(id, "reject");
+};
+
+window.deleteReview = function(id) {
+  return performAdminReviewAction(id, "delete");
 };
 
 // Products List

@@ -116,27 +116,68 @@ function getCategoryName(cat) {
   return getTranslation(map[cat] || "catTraditional");
 }
 
-function getStoredReviews() {
-  try {
-    const raw = localStorage.getItem("dg_product_reviews");
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
-      }
-    }
-  } catch (err) {
-    console.warn("Failed reading localStorage reviews:", err);
+/* ===== FIRESTORE LIVE REVIEWS SYNC ===== */
+
+let productReviews = [];
+
+let firestoreReviewsUnsubscribe = null;
+let firestoreReviewsStarting = false;
+let firestoreReviewsLoaded = false;
+let firestoreReviewsFailed = false;
+
+async function startPublicReviewsLiveSync() {
+  if (!["home", "shop", "product"].includes(DG.page())) {
+    return;
   }
-  localStorage.setItem("dg_product_reviews", JSON.stringify(DEFAULT_REVIEWS));
-  return DEFAULT_REVIEWS;
-}
 
-let productReviews = getStoredReviews();
+  if (firestoreReviewsUnsubscribe || firestoreReviewsStarting) {
+    return;
+  }
 
-function saveProductReviews() {
-  localStorage.setItem("dg_product_reviews", JSON.stringify(productReviews));
-  if (typeof updateAdminPendingBadge === "function") updateAdminPendingBadge();
+  firestoreReviewsStarting = true;
+
+  try {
+    const { listenToApprovedReviews } =
+      await import("./firestore-reviews.js");
+
+    firestoreReviewsUnsubscribe = listenToApprovedReviews(
+      (reviews) => {
+        productReviews = Array.isArray(reviews) ? reviews : [];
+
+        firestoreReviewsLoaded = true;
+        firestoreReviewsFailed = false;
+
+        window.dispatchEvent(
+          new CustomEvent("dg:rerender")
+        );
+
+        console.log(
+          "DG PRODUCTS: Firestore reviews synchronized:",
+          productReviews.length
+        );
+      },
+
+      (error) => {
+        firestoreReviewsFailed = true;
+
+        console.error(
+          "DG PRODUCTS: Firestore reviews sync error:",
+          error
+        );
+      }
+    );
+
+  } catch (error) {
+    firestoreReviewsFailed = true;
+
+    console.error(
+      "DG PRODUCTS: Unable to start reviews listener:",
+      error
+    );
+
+  } finally {
+    firestoreReviewsStarting = false;
+  }
 }
 
 function getApprovedReviewsForProduct(productId) {
@@ -149,7 +190,7 @@ function getProductRatingStats(productId) {
   if (count === 0) {
     return {
       count: 0,
-      average: "5.0",
+      average: "0.0",
       breakdown: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }
     };
   }
@@ -166,7 +207,7 @@ function getProductRatingStats(productId) {
 }
 
 function renderStarsHtml(rating) {
-  const rounded = Math.round(Number(rating) || 5);
+  const rounded = Math.min(5, Math.max(0, Math.round(Number(rating) || 0)));
   let html = "";
   for (let i = 1; i <= 5; i++) {
     html += i <= rounded
@@ -673,6 +714,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Start real-time Firestore products updates.
   startPublicProductsLiveSync();
+  startPublicReviewsLiveSync();
 
   revealPage();
 });
