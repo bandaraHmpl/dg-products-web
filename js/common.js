@@ -225,6 +225,87 @@ function getStoredProducts() {
 
 let productsInventory = getStoredProducts();
 
+
+/* ===== FIRESTORE LIVE PRODUCTS SYNC ===== */
+
+let firestoreProductsUnsubscribe = null;
+let firestoreProductsStarting = false;
+let firestoreProductsLoaded = false;
+let firestoreProductsFailed = false;
+
+async function startPublicProductsLiveSync() {
+  // Run only on pages that display products.
+  if (!["home", "shop", "product"].includes(DG.page())) return;
+
+  // Prevent duplicate listeners.
+  if (firestoreProductsUnsubscribe || firestoreProductsStarting) return;
+
+  firestoreProductsStarting = true;
+
+  try {
+    const { listenToProducts } = await import("./firestore-products.js");
+
+    firestoreProductsUnsubscribe = listenToProducts(
+      (firestoreProducts) => {
+        if (!Array.isArray(firestoreProducts)) {
+          console.error("Invalid products data received from Firestore.");
+          return;
+        }
+
+        const updatedProducts = firestoreProducts.map(
+          product => normalizeProduct({ ...product })
+        );
+
+        // Skip re-render when nothing changed
+        // (Firestore sends 2 snapshots per write: local + server confirm).
+        if (
+          firestoreProductsLoaded &&
+          JSON.stringify(productsInventory) === JSON.stringify(updatedProducts)
+        ) {
+          return;
+        }
+
+        // Firestore is the source of truth.
+        productsInventory = updatedProducts;
+        firestoreProductsLoaded = true;
+
+        // Keep the existing local cache synchronized.
+        try {
+          saveProductsInventory();
+        } catch (storageError) {
+          console.warn("Unable to update local products cache:", storageError);
+        }
+
+        // Refresh the selected product on product.html.
+        if (DG.page() === "product") {
+          const id = new URLSearchParams(window.location.search).get("id");
+          selectedProduct = productsInventory.find(p => p.id === id) || null;
+        }
+
+        // home.js, shop.js and product.js listen to this event.
+        window.dispatchEvent(new CustomEvent("dg:rerender"));
+
+        console.log(
+          "DG PRODUCTS: Firestore products synchronized:",
+          productsInventory.length
+        );
+      },
+
+      (error) => {
+        // Keep the last loaded products; never overwrite Firestore from localStorage.
+        console.error("DG PRODUCTS: Firestore live sync error:", error);
+        firestoreProductsFailed = true;
+        window.dispatchEvent(new CustomEvent("dg:rerender"));
+      }
+    );
+  } catch (error) {
+    console.error("DG PRODUCTS: Unable to start products listener:", error);
+  } finally {
+    firestoreProductsStarting = false;
+  }
+}
+
+
 function saveProductsInventory() {
   localStorage.setItem("dg_products_inventory", JSON.stringify(productsInventory));
 }
@@ -587,8 +668,12 @@ document.addEventListener("DOMContentLoaded", () => {
   DG._queue.forEach(fn => fn());
   DG._queue = [];
 
-  // ...then translations are applied, which also triggers their first render
+  // Apply language and currency translations.
   applyTranslations();
+
+  // Start real-time Firestore products updates.
+  startPublicProductsLiveSync();
+
   revealPage();
 });
 

@@ -569,6 +569,13 @@ function renderProductPage() {
   const container = document.getElementById("product-detail-content");
   if (!container) return;
 
+  // Wait for the first Firestore answer before saying "not found",
+  // so a newly added product does not flash an error while it loads.
+  if (!selectedProduct && !firestoreProductsLoaded && !firestoreProductsFailed) {
+    container.innerHTML = "";
+    return;
+  }
+
   if (!selectedProduct) {
     document.title = "Product not found | " + BRAND_INFO.name;
     upsertMeta("name", "robots", "noindex");

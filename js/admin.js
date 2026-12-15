@@ -1,533 +1,1564 @@
+
 /* ============================================================
-   admin.js: admin.html only (customers never download this file)
-   NOTE: the password below is visible to anyone who opens this file.
-   It is only a convenience lock. Replace it with Firebase Auth before
-   going live (see the notes that came with this split).
+   DG PRODUCTS - ADMIN DASHBOARD
+   Firebase Authentication + Product & Review Management
+   Requires: firebase-config.js, data.js, common.js
    ============================================================ */
 
-const ADMIN_PASSWORD = "dgadmin2026";
-let adminReviewsFilter = "all";
+// Firebase Admin Authentication
+const ADMIN_UIDS = new Set([
+  "rgaA87OFDqUm1e3y4PegS478WVk2",
+  "n6XtYzTDPmfXjbNjU8uQxep7xr12"
+]);
 
-/* ---------- Language helpers (language is shared with the whole site) ---------- */
-const AT = (k, f = "") => getTranslation("a_" + k, f);
-function atf(k, vars = {}) { return AT(k).replace(/\{(\w+)\}/g, (m, n) => (vars[n] !== undefined ? vars[n] : m)); }
-function adminMoney(n) {
-  const pre = currentLanguage === "si" ? "රු." : currentLanguage === "ta" ? "ரூ." : "Rs.";
-  return `${pre} ${Number(n).toLocaleString()}`;
-}
-let adminEditingName = "";
-function refreshFormTitle() {
-  const t = document.getElementById("admin-form-title");
-  if (t) t.textContent = adminEditingName ? atf("formEdit", { name: adminEditingName }) : AT("formAdd");
-}
-function adminRerender() {
-  renderAdminProductsList();
-  updateAdminPendingBadge();
-  const rv = document.getElementById("admin-tab-reviews-content");
-  if (rv && rv.style.display === "block") renderAdminReviewsList();
-  refreshFormTitle();
-  setAdminNav(!!document.querySelector(".admin-dashboard-modal")?.classList.contains("nav-open"));
-  document.getElementById("admin-new-product-btn")?.setAttribute("aria-label", AT("addNew"));
-  document.getElementById("admin-close-dashboard-btn")?.setAttribute("aria-label", getTranslation("adminLogout"));
-  document.querySelectorAll(".admin-lang").forEach(g => g.setAttribute("aria-label", AT("langLabel")));
-}
+// Firestore product functions
+let firestoreProducts = null;
+let stopAdminProductsListener = null;
+let adminProductsLoaded = false;
+const adminPendingToggles = new Set();
 
-/* ---------- Mobile drawer (hamburger) ---------- */
-function setAdminNav(open) {
-  const modal = document.querySelector(".admin-dashboard-modal");
-  const btn = document.getElementById("admin-menu-btn");
-  if (!modal) return;
-  modal.classList.toggle("nav-open", open);
-  if (btn) {
-    btn.setAttribute("aria-expanded", open ? "true" : "false");
-    btn.setAttribute("aria-label", open ? AT("menuClose") : AT("menuOpen"));
+// Update one availability switch (checkbox + label text) in place.
+function syncAvailabilitySwitch(input, available) {
+  if (input.checked !== available) input.checked = available;
+
+  const label = input
+    .closest(".admin-switch")
+    ?.querySelector(".admin-switch-text");
+
+  if (label) {
+    label.textContent = available
+      ? AT("available", "Available")
+      : AT("notAvailable", "Unavailable");
   }
 }
 
-/* ---------- Summary cards on the inventory tab ---------- */
-function renderAdminStats() {
-  const box = document.getElementById("admin-stats");
+async function startAdminProductsListener() {
+  if (!adminAuthorizedNow()) return;
+
+  if (!firestoreProducts) {
+    firestoreProducts = await import("./firestore-products.js");
+  }
+
+  if (stopAdminProductsListener) {
+    stopAdminProductsListener();
+  }
+
+  adminProductsLoaded = false;
+
+  stopAdminProductsListener = firestoreProducts.listenToProducts(
+    products => {
+      if (!adminAuthorizedNow()) return;
+
+      const previousProducts = productsInventory;
+      const wasLoaded = adminProductsLoaded;
+
+      // Same defaults as the public pages, so admin and website always agree.
+      productsInventory = products.map(item => normalizeProduct({ ...item }));
+      adminProductsLoaded = true;
+
+      // A checkbox-only change should not replace the entire table.
+      const onlyAvailabilityChanged =
+        wasLoaded &&
+        previousProducts.length === products.length &&
+        products.every(product => {
+          const old = previousProducts.find(
+            item => item.id === product.id
+          );
+
+          if (!old) return false;
+
+          const {
+            available: oldAvailable,
+            ...oldRest
+          } = old;
+
+          const {
+            available: newAvailable,
+            ...newRest
+          } = product;
+
+          return JSON.stringify(oldRest) ===
+                 JSON.stringify(newRest);
+        });
+
+      if (onlyAvailabilityChanged) {
+        // Touch only the rows whose availability really changed,
+        // and never overwrite a switch that has a save in flight.
+        const oldById = new Map(
+          previousProducts.map(item => [item.id, item])
+        );
+
+        products.forEach(product => {
+          if (adminPendingToggles.has(product.id)) return;
+
+          const old = oldById.get(product.id);
+          if (
+            old &&
+            isProductAvailable(old) === isProductAvailable(product)
+          ) return;
+
+          const input = document.querySelector(
+            `#admin-products-table-body [data-toggle-id="${CSS.escape(product.id)}"]`
+          );
+          if (input) syncAvailabilitySwitch(input, isProductAvailable(product));
+        });
+
+        updateAdminStatValues();
+      } else {
+        renderAdminProductsList();
+      }
+
+      console.log(
+        `Firestore: ${products.length} products loaded.`
+      );
+    },
+    error => {
+      console.error(
+        "Firestore product loading failed:",
+        error
+      );
+      showToast("Could not load products from Firestore.");
+    }
+  );
+}
+
+// Firebase Authentication
+let firebaseAuth = null;
+let firebaseSignIn = null;
+let firebaseSignOut = null;
+let adminAuthorized = false;
+let adminAuthReady = false;
+let adminLoginBusy = false;
+let adminReviewsFilter = "all";
+let adminEditingName = "";
+
+const $ = id => document.getElementById(id);
+
+function adminEscape(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
+}
+
+function adminAuthorizedNow() {
+  return Boolean(
+    adminAuthReady &&
+    adminAuthorized &&
+    firebaseAuth?.currentUser &&
+    ADMIN_UIDS.has(firebaseAuth.currentUser.uid)
+  );
+}
+
+function showAdminLoginError(message = "") {
+  const box = $("admin-login-error");
   if (!box) return;
-  const total = productsInventory.length;
-  const available = productsInventory.filter(isProductAvailable).length;
-  const pending = productReviews.filter(r => r.status === "pending").length;
-  const cards = [
-    { icon: "package", value: total, label: AT("statTotal"), go: "list" },
-    { icon: "check", value: available, label: AT("statOpen"), go: "list" },
-    { icon: "star", value: pending, label: pending === 1 ? AT("statReview1") : AT("statReviewN"), go: "reviews" }
-  ];
-  box.innerHTML = cards.map(c => `
-    <button type="button" class="admin-stat-card" data-go="${c.go}">
-      <span class="admin-stat-icon">${icon(c.icon, 20)}</span>
-      <span class="admin-stat-text"><span class="admin-stat-value tabular">${c.value}</span><span class="admin-stat-label">${c.label}</span></span>
-    </button>`).join("");
+
+  box.textContent = message;
+  box.style.display = message ? "block" : "none";
+}
+
+function setAdminLoginBusy(busy) {
+  adminLoginBusy = busy;
+
+  const button = $("admin-login-submit-btn");
+  if (!button) return;
+
+  button.disabled = busy;
+  button.setAttribute("aria-busy", String(busy));
 }
 
 function showAdminLoginPrompt() {
-  const modal = document.getElementById("admin-login-modal-backdrop");
+  const modal = $("admin-login-modal-backdrop");
   if (!modal) return;
+
   modal.classList.add("open");
-  const passInput = document.getElementById("admin-password-input");
-  if (passInput) {
-    passInput.value = "";
-    setTimeout(() => passInput.focus(), 100);
+
+  if ($("admin-password-input")) {
+    $("admin-password-input").value = "";
   }
+
+  setTimeout(() => $("admin-email-input")?.focus(), 100);
 }
 
 function closeAdminLoginPrompt() {
-  const modal = document.getElementById("admin-login-modal-backdrop");
-  if (modal) modal.classList.remove("open");
+  $("admin-login-modal-backdrop")?.classList.remove("open");
 }
 
-function verifyAdminPassword() {
-  const passInput = document.getElementById("admin-password-input");
-  if (!passInput) return;
+async function initializeAdminFirebase() {
+  try {
+    const [
+      { auth },
+      {
+        onAuthStateChanged,
+        signInWithEmailAndPassword,
+        signOut
+      }
+    ] = await Promise.all([
+      import("./firebase-config.js"),
+      import(
+        "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js"
+      )
+    ]);
 
-  if (passInput.value.trim() === ADMIN_PASSWORD) {
-    closeAdminLoginPrompt();
-    openAdminDashboard();
-    showToast(AT("toastGranted"));
-  } else {
-    showToast(AT("toastWrong"));
-    passInput.value = "";
-    passInput.focus();
+    firebaseAuth = auth;
+    firebaseSignIn = signInWithEmailAndPassword;
+    firebaseSignOut = signOut;
+
+    onAuthStateChanged(firebaseAuth, async user => {
+      adminAuthReady = true;
+
+      const allowed = Boolean(
+        user && ADMIN_UIDS.has(user.uid)
+      );
+
+      adminAuthorized = allowed;
+
+      if (allowed) {
+        showAdminLoginError("");
+        closeAdminLoginPrompt();
+        openAdminDashboard();
+        return;
+      }
+
+      closeAdminDashboard();
+      showAdminLoginPrompt();
+
+      if (user) {
+        showAdminLoginError(
+          "Access denied. This account is not an authorized administrator."
+        );
+
+        try {
+          await firebaseSignOut(firebaseAuth);
+        } catch (error) {
+          console.error(
+            "Unauthorized sign-out failed:",
+            error
+          );
+        }
+      }
+    }, error => {
+      console.error("Firebase auth state error:", error);
+
+      adminAuthReady = false;
+      adminAuthorized = false;
+
+      closeAdminDashboard();
+      showAdminLoginPrompt();
+
+      showAdminLoginError(
+        "Could not verify your session. Please refresh the page."
+      );
+    });
+  } catch (error) {
+    console.error("Firebase initialization error:", error);
+
+    adminAuthReady = false;
+    adminAuthorized = false;
+
+    showAdminLoginPrompt();
+
+    showAdminLoginError(
+      "Firebase connection failed. Check your connection and configuration."
+    );
   }
 }
 
-function openAdminDashboard() {
-  const dashboard = document.getElementById("admin-dashboard-backdrop");
+async function loginAdminWithFirebase() {
+  if (adminLoginBusy) return;
+
+  const emailInput = $("admin-email-input");
+  const passwordInput = $("admin-password-input");
+
+  const email = emailInput?.value.trim() || "";
+  const password = passwordInput?.value || "";
+
+  showAdminLoginError("");
+
+  if (!email || !password) {
+    showAdminLoginError(
+      "Please enter your email and password."
+    );
+    return;
+  }
+
+  if (!firebaseAuth || !firebaseSignIn || !adminAuthReady) {
+    showAdminLoginError(
+      "Firebase is not ready. Please wait and try again."
+    );
+    return;
+  }
+
+  setAdminLoginBusy(true);
+
+  try {
+    const credential = await firebaseSignIn(
+      firebaseAuth,
+      email,
+      password
+    );
+
+    if (!ADMIN_UIDS.has(credential.user.uid)) {
+      adminAuthorized = false;
+
+      await firebaseSignOut(firebaseAuth);
+
+      showAdminLoginError(
+        "Access denied. You are not an administrator."
+      );
+      return;
+    }
+
+    adminAuthorized = true;
+    passwordInput.value = "";
+    closeAdminLoginPrompt();
+
+    // onAuthStateChanged handles dashboard initialization.
+    showToast("Admin login successful!");
+  } catch (error) {
+    console.error("Admin login failed:", error.code);
+
+    showAdminLoginError(
+      "Login failed. Please check your email and password."
+    );
+  } finally {
+    setAdminLoginBusy(false);
+  }
+}
+
+async function logoutAdminFromFirebase() {
+  if (!firebaseAuth || !firebaseSignOut) return;
+
+  try {
+    await firebaseSignOut(firebaseAuth);
+
+    adminAuthorized = false;
+    closeAdminDashboard();
+
+    DG.go("index.html");
+  } catch (error) {
+    console.error("Admin logout error:", error);
+    showToast("Logout failed. Please try again.");
+  }
+}
+
+// Language Helpers
+const AT = (key, fallback = "") =>
+  getTranslation("a_" + key, fallback);
+
+function atf(key, variables = {}) {
+  return AT(key).replace(
+    /\{(\w+)\}/g,
+    (match, name) =>
+      variables[name] !== undefined
+        ? variables[name]
+        : match
+  );
+}
+
+function adminMoney(value) {
+  const prefix =
+    currentLanguage === "si"
+      ? "රු."
+      : currentLanguage === "ta"
+        ? "ரூ."
+        : "Rs.";
+
+  return `${prefix} ${Number(value).toLocaleString()}`;
+}
+
+function refreshFormTitle() {
+  const title = $("admin-form-title");
+  if (!title) return;
+
+  title.textContent = adminEditingName
+    ? atf("formEdit", { name: adminEditingName })
+    : AT("formAdd", "Add New Product");
+}
+
+function adminRerender() {
+  if (!adminAuthorizedNow()) return;
+
+  renderAdminProductsList();
+  updateAdminPendingBadge();
+
+  const reviewsTab = $("admin-tab-reviews-content");
+
+  if (reviewsTab?.style.display === "block") {
+    renderAdminReviewsList();
+  }
+
+  refreshFormTitle();
+
+  setAdminNav(
+    Boolean(
+      document.querySelector(".admin-dashboard-modal")
+        ?.classList.contains("nav-open")
+    )
+  );
+
+  $("admin-new-product-btn")?.setAttribute(
+    "aria-label",
+    AT("addNew", "Add new product")
+  );
+
+  $("admin-close-dashboard-btn")?.setAttribute(
+    "aria-label",
+    getTranslation("adminLogout", "Exit admin")
+  );
+
+  document.querySelectorAll(".admin-lang").forEach(group => {
+    group.setAttribute(
+      "aria-label",
+      AT("langLabel", "Language")
+    );
+  });
+}
+
+// Mobile Navigation
+function setAdminNav(open) {
+  const modal = document.querySelector(
+    ".admin-dashboard-modal"
+  );
+
+  const button = $("admin-menu-btn");
+  if (!modal) return;
+
+  modal.classList.toggle("nav-open", open);
+
+  if (button) {
+    button.setAttribute("aria-expanded", String(open));
+    button.setAttribute(
+      "aria-label",
+      open
+        ? AT("menuClose", "Close menu")
+        : AT("menuOpen", "Open menu")
+    );
+  }
+}
+
+// Dashboard
+async function openAdminDashboard() {
+  if (!adminAuthorizedNow()) {
+    showAdminLoginPrompt();
+    return;
+  }
+
+  const dashboard = $("admin-dashboard-backdrop");
   if (!dashboard) return;
+
+  // Prevent duplicate dashboard initialization.
+  if (dashboard.classList.contains("open")) {
+    return;
+  }
+
   dashboard.classList.add("open");
+
   updateAdminPendingBadge();
   renderAdminProductsList();
   switchAdminTab("list");
+
+  try {
+    await startAdminProductsListener();
+  } catch (error) {
+    console.error("Firestore connection failed:", error);
+    showToast("Unable to connect to Firestore.");
+  }
 }
 
 function closeAdminDashboard() {
-  const dashboard = document.getElementById("admin-dashboard-backdrop");
-  if (dashboard) dashboard.classList.remove("open");
+  if (stopAdminProductsListener) {
+    stopAdminProductsListener();
+    stopAdminProductsListener = null;
+  }
+
+  adminProductsLoaded = false;
+
+  $("admin-dashboard-backdrop")?.classList.remove("open");
+
   setAdminNav(false);
 }
 
 function switchAdminTab(tab) {
+  if (!adminAuthorizedNow()) return;
+
   setAdminNav(false);
-  const contentArea = document.querySelector(".dashboard-content-area");
-  if (contentArea) contentArea.scrollTop = 0;
-  document.querySelectorAll(".dashboard-tab-btn").forEach(btn => {
-    if (btn.getAttribute("data-tab") === (tab === "form" ? "list" : tab)) {
-      btn.classList.add("active");
-    } else {
-      btn.classList.remove("active");
-    }
+
+  const content = document.querySelector(
+    ".dashboard-content-area"
+  );
+
+  if (content) content.scrollTop = 0;
+
+  document.querySelectorAll(".dashboard-tab-btn").forEach(button => {
+    const selected = tab === "form" ? "list" : tab;
+
+    button.classList.toggle(
+      "active",
+      button.dataset.tab === selected
+    );
   });
 
-  const listTab = document.getElementById("admin-tab-list-content");
-  const formTab = document.getElementById("admin-tab-form-content");
-  const reviewsTab = document.getElementById("admin-tab-reviews-content");
+  const listTab = $("admin-tab-list-content");
+  const formTab = $("admin-tab-form-content");
+  const reviewsTab = $("admin-tab-reviews-content");
 
-  if (tab === "list") {
-    if (listTab) listTab.style.display = "block";
-    if (formTab) formTab.style.display = "none";
-    if (reviewsTab) reviewsTab.style.display = "none";
-    renderAdminProductsList();
-  } else if (tab === "reviews") {
-    if (listTab) listTab.style.display = "none";
-    if (formTab) formTab.style.display = "none";
-    if (reviewsTab) reviewsTab.style.display = "block";
-    renderAdminReviewsList();
-  } else {
-    if (listTab) listTab.style.display = "none";
-    if (formTab) formTab.style.display = "block";
-    if (reviewsTab) reviewsTab.style.display = "none";
+  if (listTab) {
+    listTab.style.display = tab === "list" ? "block" : "none";
   }
+
+  if (formTab) {
+    formTab.style.display = tab === "form" ? "block" : "none";
+  }
+
+  if (reviewsTab) {
+    reviewsTab.style.display =
+      tab === "reviews" ? "block" : "none";
+  }
+
+  if (tab === "list") renderAdminProductsList();
+  if (tab === "reviews") renderAdminReviewsList();
+}
+
+// Dashboard Statistics
+function renderAdminStats() {
+  if (!adminAuthorizedNow()) return;
+
+  const container = $("admin-stats");
+  if (!container) return;
+
+  const total = productsInventory.length;
+
+  const available = productsInventory.filter(
+    isProductAvailable
+  ).length;
+
+  const pending = productReviews.filter(
+    review => review.status === "pending"
+  ).length;
+
+  const cards = [
+    {
+      iconName: "package",
+      value: total,
+      label: AT("statTotal", "Total products"),
+      tab: "list"
+    },
+    {
+      iconName: "check",
+      value: available,
+      label: AT("statOpen", "Available"),
+      stat: "available",
+      tab: "list"
+    },
+    {
+      iconName: "star",
+      value: pending,
+      label: pending === 1
+        ? AT("statReview1", "Pending review")
+        : AT("statReviewN", "Pending reviews"),
+      tab: "reviews"
+    }
+  ];
+
+  container.innerHTML = cards.map(card => `
+    <button type="button" class="admin-stat-card" data-go="${card.tab}">
+      <span class="admin-stat-icon">${icon(card.iconName, 20)}</span>
+      <span class="admin-stat-text">
+        <span class="admin-stat-value tabular"${card.stat ? ` data-stat="${card.stat}"` : ""}>${card.value}</span>
+        <span class="admin-stat-label">${adminEscape(card.label)}</span>
+      </span>
+    </button>
+  `).join("");
+}
+
+// Refresh the stat numbers without rebuilding the cards.
+function updateAdminStatValues() {
+  const el = document.querySelector(
+    '#admin-stats [data-stat="available"]'
+  );
+  if (!el) return renderAdminStats();
+
+  el.textContent = productsInventory.filter(isProductAvailable).length;
 }
 
 function updateAdminPendingBadge() {
-  const pendingCount = productReviews.filter(r => r.status === "pending").length;
-  const badge = document.getElementById("admin-pending-review-badge");
+  if (!adminAuthorizedNow()) return;
+
+  const pending = productReviews.filter(
+    review => review.status === "pending"
+  ).length;
+
+  const badge = $("admin-pending-review-badge");
+
   if (badge) {
-    badge.textContent = pendingCount;
-    badge.style.display = pendingCount > 0 ? "inline-flex" : "none";
+    badge.textContent = pending;
+    badge.style.display =
+      pending > 0 ? "inline-flex" : "none";
   }
 
+  const counts = {
+    "count-all-reviews": productReviews.length,
+    "count-pending-reviews": pending,
+    "count-approved-reviews": productReviews.filter(
+      r => r.status === "approved"
+    ).length,
+    "count-rejected-reviews": productReviews.filter(
+      r => r.status === "rejected"
+    ).length
+  };
+
+  Object.entries(counts).forEach(([id, count]) => {
+    if ($(id)) $(id).textContent = count;
+  });
+
   renderAdminStats();
-
-  const countAll = document.getElementById("count-all-reviews");
-  const countPending = document.getElementById("count-pending-reviews");
-  const countApproved = document.getElementById("count-approved-reviews");
-  const countRejected = document.getElementById("count-rejected-reviews");
-
-  if (countAll) countAll.textContent = productReviews.length;
-  if (countPending) countPending.textContent = pendingCount;
-  if (countApproved) countApproved.textContent = productReviews.filter(r => r.status === "approved").length;
-  if (countRejected) countRejected.textContent = productReviews.filter(r => r.status === "rejected").length;
 }
 
+// Customer Reviews
 function renderAdminReviewsList() {
-  const container = document.getElementById("admin-reviews-list-container");
+  if (!adminAuthorizedNow()) return;
+
+  const container = $("admin-reviews-list-container");
   if (!container) return;
 
   updateAdminPendingBadge();
 
   let filtered = productReviews.slice();
+
   if (adminReviewsFilter !== "all") {
-    filtered = filtered.filter(r => r.status === adminReviewsFilter);
+    filtered = filtered.filter(
+      review => review.status === adminReviewsFilter
+    );
   }
 
   filtered.sort((a, b) => {
-    if (a.status === "pending" && b.status !== "pending") return -1;
-    if (b.status === "pending" && a.status !== "pending") return 1;
-    return (b.id || "").localeCompare(a.id || "");
+    if (a.status === "pending" && b.status !== "pending") {
+      return -1;
+    }
+
+    if (b.status === "pending" && a.status !== "pending") {
+      return 1;
+    }
+
+    return String(b.id || "").localeCompare(
+      String(a.id || "")
+    );
   });
 
-  if (filtered.length === 0) {
+  if (!filtered.length) {
     container.innerHTML = `
       <div class="no-reviews-box" style="padding:40px 20px;">
-        <p>${AT("revNone")}</p>
+        <p>${adminEscape(AT("revNone", "No reviews found"))}</p>
       </div>
     `;
     return;
   }
 
-  let html = "";
-  filtered.forEach(r => {
-    const matchedProduct = productsInventory.find(p => p.id === r.productId);
-    const productName = matchedProduct
-      ? (matchedProduct.name[currentLanguage] || matchedProduct.name.en)
-      : (r.productId || "DG Product");
+  const approveText = getTranslation(
+    "adminBtnApprove",
+    "Approve"
+  );
 
-    const stars = renderStarsHtml(r.rating);
-    const itemClass = `is-${r.status}`;
-    const statusLabel = AT("f" + r.status.charAt(0).toUpperCase() + r.status.slice(1), r.status);
-    const locText = r.location ? `(${r.location})` : "";
+  const rejectText = getTranslation(
+    "adminBtnReject",
+    "Reject"
+  );
 
-    const approveBtnText = getTranslation("adminBtnApprove", "Approve");
-    const rejectBtnText = getTranslation("adminBtnReject", "Reject");
-    const deleteBtnText = getTranslation("adminBtnDelete", "Delete");
+  const deleteText = getTranslation(
+    "adminBtnDelete",
+    "Delete"
+  );
 
-    html += `
-      <div class="admin-review-item ${itemClass}">
+  container.innerHTML = filtered.map(review => {
+    const product = productsInventory.find(
+      p => p.id === review.productId
+    );
+
+    const productName = product
+      ? (
+        product.name?.[currentLanguage] ||
+        product.name?.en ||
+        ""
+      )
+      : review.productId || "DG Product";
+
+    const status = [
+      "pending",
+      "approved",
+      "rejected"
+    ].includes(review.status)
+      ? review.status
+      : "pending";
+
+    const statusKey =
+      "f" +
+      status.charAt(0).toUpperCase() +
+      status.slice(1);
+
+    const statusLabel = AT(statusKey, status);
+
+    const rating = Math.max(
+      0,
+      Math.min(5, Number(review.rating) || 0)
+    );
+
+    const stars = renderStarsHtml(rating);
+
+    return `
+      <div class="admin-review-item is-${status}">
         <div class="admin-review-header">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span class="admin-review-product-tag">${icon("package", 14)} ${productName}</span>
-            <span class="admin-review-status-pill status-${r.status}">${statusLabel}</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="admin-review-product-tag">
+              ${icon("package", 14)} ${adminEscape(productName)}
+            </span>
+            <span class="admin-review-status-pill status-${status}">
+              ${adminEscape(statusLabel)}
+            </span>
           </div>
-          <span class="tabular" style="font-size:0.8rem; color:var(--color-text-light);">${r.date || ''}</span>
+          <span class="tabular" style="font-size:0.8rem;color:var(--color-text-light);">
+            ${adminEscape(review.date || "")}
+          </span>
         </div>
-
         <div class="admin-review-content-box">
-          <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
-            <strong style="color:var(--color-brand-deep); font-size:0.95rem;">${r.reviewerName}</strong>
-            <small style="color:var(--color-text-light);">${locText}</small>
-            <span style="color:#f59e0b; font-size:0.9rem;">${stars}</span>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;flex-wrap:wrap;">
+            <strong style="color:var(--color-brand-deep);font-size:0.95rem;">
+              ${adminEscape(review.reviewerName)}
+            </strong>
+            <small style="color:var(--color-text-light);">
+              ${adminEscape(review.location ? `(${review.location})` : "")}
+            </small>
+            <span style="color:#f59e0b;font-size:0.9rem;">
+              ${stars}
+            </span>
           </div>
-          <h5 class="admin-review-title">${r.title}</h5>
-          <p class="admin-review-body">${r.comment}</p>
+          <h5 class="admin-review-title">
+            ${adminEscape(review.title)}
+          </h5>
+          <p class="admin-review-body">
+            ${adminEscape(review.comment)}
+          </p>
         </div>
-
         <div class="admin-review-actions-bar">
-          <span>${AT("revId")} <code style="font-size:0.75rem;">${r.id}</code></span>
+          <span>
+            ${adminEscape(AT("revId", "Review ID"))}
+            <code style="font-size:0.75rem;">
+              ${adminEscape(review.id)}
+            </code>
+          </span>
           <div class="admin-review-btn-group">
-            ${r.status !== "approved" ? `
-              <button class="btn-mod-action approve" onclick="approveReview('${r.id}')">
-                ${icon("check", 14)} ${approveBtnText}
-              </button>
-            ` : ""}
-            ${r.status !== "rejected" ? `
-              <button class="btn-mod-action reject" onclick="rejectReview('${r.id}')">
-                ${icon("x", 14)} ${rejectBtnText}
-              </button>
-            ` : ""}
-            <button class="btn-mod-action delete" onclick="deleteReview('${r.id}')">
-              ${icon("trash-2", 14)} ${deleteBtnText}
+            ${status !== "approved"
+              ? `<button type="button" class="btn-mod-action approve" data-review-action="approve" data-review-id="${adminEscape(review.id)}">${icon("check", 14)} ${adminEscape(approveText)}</button>`
+              : ""}
+            ${status !== "rejected"
+              ? `<button type="button" class="btn-mod-action reject" data-review-action="reject" data-review-id="${adminEscape(review.id)}">${icon("x", 14)} ${adminEscape(rejectText)}</button>`
+              : ""}
+            <button type="button" class="btn-mod-action delete" data-review-action="delete" data-review-id="${adminEscape(review.id)}">
+              ${icon("trash-2", 14)} ${adminEscape(deleteText)}
             </button>
           </div>
         </div>
       </div>
     `;
-  });
-
-  container.innerHTML = html;
+  }).join("");
 }
 
 window.approveReview = function(id) {
-  const rev = productReviews.find(r => r.id === id);
-  if (!rev) return;
-  rev.status = "approved";
+  if (!adminAuthorizedNow()) return;
+
+  const review = productReviews.find(r => r.id === id);
+  if (!review) return;
+
+  review.status = "approved";
   saveProductReviews();
   renderAdminReviewsList();
-  showToast(getTranslation("adminReviewApprovedToast", "Review approved and published!"));
+
+  showToast(
+    getTranslation(
+      "adminReviewApprovedToast",
+      "Review approved and published!"
+    )
+  );
 };
 
 window.rejectReview = function(id) {
-  const rev = productReviews.find(r => r.id === id);
-  if (!rev) return;
-  rev.status = "rejected";
+  if (!adminAuthorizedNow()) return;
+
+  const review = productReviews.find(r => r.id === id);
+  if (!review) return;
+
+  review.status = "rejected";
   saveProductReviews();
   renderAdminReviewsList();
-  showToast(getTranslation("adminReviewRejectedToast", "Review rejected."));
+
+  showToast(
+    getTranslation(
+      "adminReviewRejectedToast",
+      "Review rejected."
+    )
+  );
 };
 
 window.deleteReview = function(id) {
-  if (confirm(AT("confirmDelReview"))) {
-    productReviews = productReviews.filter(r => r.id !== id);
-    saveProductReviews();
-    renderAdminReviewsList();
-        showToast(getTranslation("adminReviewDeletedToast", "Review permanently deleted."));
+  if (!adminAuthorizedNow()) return;
+
+  if (!confirm(AT("confirmDelReview", "Delete this review?"))) {
+    return;
   }
+
+  productReviews = productReviews.filter(
+    review => review.id !== id
+  );
+
+  saveProductReviews();
+  renderAdminReviewsList();
+
+  showToast(
+    getTranslation(
+      "adminReviewDeletedToast",
+      "Review permanently deleted."
+    )
+  );
 };
 
+// Products List
 function renderAdminProductsList() {
-  const tbody = document.getElementById("admin-products-table-body");
+  if (!adminAuthorizedNow()) return;
+
+  const tbody = $("admin-products-table-body");
   if (!tbody) return;
 
   renderAdminStats();
-  // labels shown beside each value when the table turns into cards on phones
-  const labels = Array.from(document.querySelectorAll(".admin-table thead th")).map(th => th.textContent.trim());
-  const L = i => (labels[i] || "").replace(/"/g, "&quot;");
 
-  const q = (document.getElementById("admin-search")?.value || "").trim().toLowerCase();
-  const list = productsInventory.filter(p => !q || [p.name.en, p.name.si, p.category, p.weight].join(" ").toLowerCase().includes(q));
-  const countEl = document.getElementById("admin-result-count");
-  if (countEl) countEl.textContent = q ? atf("countSome", { n: list.length, total: productsInventory.length }) : atf("countAll", { n: productsInventory.length });
-  const emptyEl = document.getElementById("admin-empty");
-  if (emptyEl) emptyEl.hidden = list.length > 0;
+  const labels = Array.from(
+    document.querySelectorAll(".admin-table thead th")
+  ).map(th => th.textContent.trim());
 
-  let html = "";
-  list.forEach((p, index) => {
-    const on = isProductAvailable(p);
-    html += `
+  const label = index => adminEscape(labels[index] || "");
+
+  const query = (
+    $("admin-search")?.value || ""
+  ).trim().toLowerCase();
+
+  const list = productsInventory.filter(product => {
+    if (!query) return true;
+
+    return [
+      product.name?.en,
+      product.name?.si,
+      product.name?.ta,
+      product.category,
+      product.weight
+    ].join(" ").toLowerCase().includes(query);
+  });
+
+  const count = $("admin-result-count");
+
+  if (count) {
+    count.textContent = query
+      ? atf("countSome", {
+          n: list.length,
+          total: productsInventory.length
+        })
+      : atf("countAll", {
+          n: productsInventory.length
+        });
+  }
+
+  const empty = $("admin-empty");
+  if (empty) empty.hidden = list.length > 0;
+
+  tbody.innerHTML = list.map(product => {
+    const available = isProductAvailable(product);
+    const id = adminEscape(product.id);
+    const image = adminEscape(
+      cld(product.image, 120, true)
+    );
+
+    return `
       <tr>
-        <td data-label="${L(0)}">
-          <img src="${cld(p.image, 120, true)}" class="admin-product-thumb" alt="Product" onerror="imgFallback(this)" />
+        <td data-label="${label(0)}">
+          <img src="${image}" class="admin-product-thumb" alt="Product" onerror="imgFallback(this)">
         </td>
-        <td data-label="${L(1)}">
-          <strong>${p.name.en}</strong><br>
-          <small style="color:#718096;">${p.name.si || ''}</small>
-          <label class="admin-switch"><input type="checkbox" data-toggle-id="${p.id}" ${on ? "checked" : ""} aria-label="${AT("switchAria")}" /><span class="admin-switch-track"></span><span class="admin-switch-text">${on ? AT("available") : AT("notAvailable")}</span></label>
+        <td data-label="${label(1)}">
+          <strong>${adminEscape(product.name?.en)}</strong><br>
+          <small style="color:#718096;">${adminEscape(product.name?.si)}</small>
+          <label class="admin-switch">
+            <input type="checkbox" data-toggle-id="${id}" ${available ? "checked" : ""} aria-label="${adminEscape(AT("switchAria", "Availability"))}">
+            <span class="admin-switch-track"></span>
+            <span class="admin-switch-text">
+              ${adminEscape(
+                available
+                  ? AT("available", "Available")
+                  : AT("notAvailable", "Unavailable")
+              )}
+            </span>
+          </label>
         </td>
-        <td data-label="${L(2)}"><span style="text-transform: capitalize;">${p.category}</span></td>
-        <td class="tabular" data-label="${L(3)}">${p.weight}</td>
-        <td class="tabular font-semibold" data-label="${L(4)}">${adminMoney(p.priceLkr)}</td>
-        <td data-label="${L(5)}">
+        <td data-label="${label(2)}">
+          <span style="text-transform:capitalize;">
+            ${adminEscape(product.category)}
+          </span>
+        </td>
+        <td class="tabular" data-label="${label(3)}">
+          ${adminEscape(product.weight)}
+        </td>
+        <td class="tabular font-semibold" data-label="${label(4)}">
+          ${adminEscape(adminMoney(product.priceLkr))}
+        </td>
+        <td data-label="${label(5)}">
           <div class="admin-actions-cell">
-            <button class="btn-icon-action edit" onclick="editProductInAdmin('${p.id}')">${icon("square-pen", 14)} ${AT("editBtn")}</button>
-            <button class="btn-icon-action delete" onclick="deleteProductInAdmin('${p.id}')">${icon("trash-2", 14)} ${getTranslation("adminBtnDelete", "Delete")}</button>
+            <button type="button" class="btn-icon-action edit" data-product-action="edit" data-product-id="${id}">
+              ${icon("square-pen", 14)} ${adminEscape(AT("editBtn", "Edit"))}
+            </button>
+            <button type="button" class="btn-icon-action delete" data-product-action="delete" data-product-id="${id}">
+              ${icon("trash-2", 14)} ${adminEscape(getTranslation("adminBtnDelete", "Delete"))}
+            </button>
           </div>
         </td>
       </tr>
     `;
-  });
-
-  tbody.innerHTML = html;
+  }).join("");
 }
 
+// Edit Product
 window.editProductInAdmin = function(id) {
-  const product = productsInventory.find(p => p.id === id);
+  if (!adminAuthorizedNow()) return;
+
+  const product = productsInventory.find(
+    p => p.id === id
+  );
+
   if (!product) return;
 
-  document.getElementById("form-prod-id").value = product.id;
-  document.getElementById("form-prod-name-en").value = product.name.en || "";
-  document.getElementById("form-prod-name-si").value = product.name.si || "";
-  document.getElementById("form-prod-name-ta").value = product.name.ta || "";
-  document.getElementById("form-prod-price").value = product.priceLkr || 600;
-  document.getElementById("form-prod-weight").value = product.weight || "250g";
-  document.getElementById("form-prod-category").value = product.category || "traditional";
-  document.getElementById("form-prod-image").value = product.image || "";
-  document.getElementById("form-prod-desc-en").value = product.description?.en || "";
-  document.getElementById("form-prod-desc-si").value = product.description?.si || "";
-  document.getElementById("form-prod-desc-ta").value = product.description?.ta || "";
-  document.getElementById("form-prod-addinfo-en").value = product.additionalInfo?.en || "";
-  document.getElementById("form-prod-tag").value = product.tag || "";
-  document.getElementById("form-prod-palette").value = (Array.isArray(product.colors) && product.colors.length === 4) ? "custom" : (product.palette || "lime");
-  paletteFor(product).forEach((c, i) => { document.getElementById("form-prod-c" + (i + 1)).value = c; });
-  document.getElementById("form-prod-featured").checked = !!product.featured;
-  document.getElementById("form-prod-available").checked = isProductAvailable(product);
-  document.getElementById("form-prod-main").checked = !!product.main;
+  const values = {
+    "form-prod-id": product.id,
+    "form-prod-name-en": product.name?.en,
+    "form-prod-name-si": product.name?.si,
+    "form-prod-name-ta": product.name?.ta,
+    "form-prod-price": product.priceLkr ?? 600,
+    "form-prod-weight": product.weight || "250g",
+    "form-prod-category": product.category || "traditional",
+    "form-prod-image": product.image,
+    "form-prod-desc-en": product.description?.en,
+    "form-prod-desc-si": product.description?.si,
+    "form-prod-desc-ta": product.description?.ta,
+    "form-prod-addinfo-en": product.additionalInfo?.en,
+    "form-prod-tag": product.tag
+  };
 
-  adminEditingName = product.name.en;
+  Object.entries(values).forEach(([id, value]) => {
+    if ($(id)) $(id).value = value ?? "";
+  });
+
+  const palette = $("form-prod-palette");
+
+  if (palette) {
+    palette.value =
+      Array.isArray(product.colors) &&
+      product.colors.length === 4
+        ? "custom"
+        : product.palette || "lime";
+  }
+
+  paletteFor(product).forEach((color, index) => {
+    const input = $("form-prod-c" + (index + 1));
+    if (input) input.value = color;
+  });
+
+  $("form-prod-available").checked =
+    isProductAvailable(product);
+
+  $("form-prod-main").checked = Boolean(product.main);
+
+  adminEditingName = product.name?.en || "";
+
   refreshFormTitle();
   switchAdminTab("form");
 };
 
-window.deleteProductInAdmin = function(id) {
-  const _p = productsInventory.find(p => p.id === id);
-  if (confirm(atf("confirmDelete", { name: _p ? _p.name.en : AT("thisProduct") }))) {
-    productsInventory = productsInventory.filter(p => p.id !== id);
-    saveProductsInventory();
-    renderAdminProductsList();
-      showToast(AT("toastDeleted"));
+// Delete Product
+window.deleteProductInAdmin = async function(id) {
+  if (!adminAuthorizedNow() || !adminProductsLoaded) {
+    return;
+  }
+
+  const product = productsInventory.find(
+    p => p.id === id
+  );
+
+  if (!product) return;
+
+  const name = product.name?.en || "this product";
+
+  if (!confirm(`Permanently delete ${name}?`)) {
+    return;
+  }
+
+  try {
+    await firestoreProducts.deleteFirestoreProduct(id);
+
+    showToast("Product deleted successfully!");
+  } catch (error) {
+    console.error("Firestore delete failed:", error);
+
+    showToast(
+      "Could not delete product. Please try again."
+    );
   }
 };
 
+// Product Form
 function resetAdminProductForm() {
-  document.getElementById("form-prod-id").value = "";
-  document.getElementById("admin-product-edit-form").reset();
+  $("admin-product-edit-form")?.reset();
+
+  if ($("form-prod-id")) {
+    $("form-prod-id").value = "";
+  }
+
   adminEditingName = "";
   refreshFormTitle();
 }
 
-function handleSaveProductForm(e) {
-  e.preventDefault();
+async function handleSaveProductForm(event) {
+  event.preventDefault();
 
-  const id = document.getElementById("form-prod-id").value.trim() || `dg-${Date.now()}`;
-  const nameEn = document.getElementById("form-prod-name-en").value.trim();
-  const nameSi = document.getElementById("form-prod-name-si").value.trim() || nameEn;
-  const nameTa = document.getElementById("form-prod-name-ta").value.trim() || nameEn;
-  const priceLkr = parseInt(document.getElementById("form-prod-price").value, 10) || 500;
-  const weight = document.getElementById("form-prod-weight").value.trim() || "250g";
-  const category = document.getElementById("form-prod-category").value;
-  let image = document.getElementById("form-prod-image").value.trim() || IMAGE_PATHS.product1;   // Cloudinary public ID or URL
-  const descEn = document.getElementById("form-prod-desc-en").value.trim();
-  const descSi = document.getElementById("form-prod-desc-si").value.trim() || descEn;
-  const descTa = document.getElementById("form-prod-desc-ta").value.trim() || descEn;
-  const addInfoEn = document.getElementById("form-prod-addinfo-en").value.trim();
+  if (!adminAuthorizedNow()) {
+    showToast("Admin authorization required.");
+    return;
+  }
 
-  const existingIndex = productsInventory.findIndex(p => p.id === id);
+  const id =
+    $("form-prod-id").value.trim() ||
+    `dg-${Date.now()}`;
+
+  const nameEn = $("form-prod-name-en").value.trim();
+
+  const nameSi =
+    $("form-prod-name-si").value.trim() || nameEn;
+
+  const nameTa =
+    $("form-prod-name-ta").value.trim() || nameEn;
+
+  const priceLkr = Number(
+    $("form-prod-price").value
+  );
+
+  const weight = $("form-prod-weight").value.trim();
+  const category = $("form-prod-category").value;
+
+  if (
+    !nameEn ||
+    !weight ||
+    !Number.isFinite(priceLkr) ||
+    priceLkr <= 0
+  ) {
+    showToast(
+      "Please enter a valid product name, weight and price."
+    );
+    return;
+  }
+
+  const existingIndex = productsInventory.findIndex(
+    p => p.id === id
+  );
+
+  const previous =
+    existingIndex >= 0
+      ? productsInventory[existingIndex]
+      : null;
+
+  const image =
+    $("form-prod-image").value.trim() ||
+    previous?.image ||
+    IMAGE_PATHS.product1;
+
+  const descEn = $("form-prod-desc-en").value.trim();
+
+  const descSi =
+    $("form-prod-desc-si").value.trim() || descEn;
+
+  const descTa =
+    $("form-prod-desc-ta").value.trim() || descEn;
+
+  const addInfoEn = $("form-prod-addinfo-en").value.trim();
+
+  const gallery = previous?.gallery?.length
+    ? [...previous.gallery]
+    : [
+        image,
+        IMAGE_PATHS.product1,
+        IMAGE_PATHS.product2
+      ];
+
+  if (gallery[0] !== image) {
+    gallery[0] = image;
+  }
 
   const productData = {
+    ...(previous || {}),
     id,
-    name: { en: nameEn, si: nameSi, ta: nameTa },
+    name: {
+      en: nameEn,
+      si: nameSi,
+      ta: nameTa
+    },
     category,
     priceLkr,
     weight,
     image,
-    gallery: [image, IMAGE_PATHS.product1, IMAGE_PATHS.product2],
-    description: { en: descEn, si: descSi, ta: descTa },
-    additionalInfo: { en: addInfoEn, si: addInfoEn, ta: addInfoEn },
-    tag: document.getElementById("form-prod-tag").value.trim(),
-    palette: document.getElementById("form-prod-palette").value,
-    colors: [1, 2, 3, 4].map(i => document.getElementById("form-prod-c" + i).value),
-    featured: document.getElementById("form-prod-featured").checked,
-    available: document.getElementById("form-prod-available").checked,
-    main: document.getElementById("form-prod-main").checked
+    gallery,
+    description: {
+      en: descEn,
+      si: descSi,
+      ta: descTa
+    },
+    additionalInfo: {
+      en: addInfoEn,
+      si: previous?.additionalInfo?.si || addInfoEn,
+      ta: previous?.additionalInfo?.ta || addInfoEn
+    },
+    tag: $("form-prod-tag").value.trim(),
+    palette: $("form-prod-palette").value,
+    colors: [1, 2, 3, 4].map(
+      index => $("form-prod-c" + index).value
+    ),
+    available: $("form-prod-available").checked,
+    main: $("form-prod-main").checked
   };
 
-  if (existingIndex >= 0) {
-    productsInventory[existingIndex] = productData;
-    showToast(AT("toastUpdated"));
-  } else {
-    productsInventory.push(productData);
-    showToast(AT("toastAdded"));
+  if (!adminProductsLoaded || !firestoreProducts) {
+    showToast("Products are still loading. Please wait.");
+    return;
   }
+
+  const submitButton = $("admin-product-edit-form")
+    ?.querySelector('[type="submit"]');
+
+  if (submitButton) {
+    submitButton.disabled = true;
+  }
+
+  try {
+    await firestoreProducts.saveFirestoreProduct(
+      productData
+    );
+
+    showToast(
+      existingIndex >= 0
+        ? AT("toastUpdated", "Product updated.")
+        : AT("toastAdded", "Product added.")
+    );
+
+    resetAdminProductForm();
+    switchAdminTab("list");
+  } catch (error) {
+    console.error("Firestore product save failed:", error);
+
+    showToast(
+      "Could not save product. Please try again."
+    );
+  } finally {
+    if (submitButton) {
+      submitButton.disabled = false;
+    }
+  }
+}
+
+// Restore Default Products
+function resetToDefaultInventory() {
+  if (!adminAuthorizedNow()) return;
+
+  if (!confirm(
+    AT("confirmReset", "Restore original products?")
+  )) {
+    return;
+  }
+
+  productsInventory = JSON.parse(
+    JSON.stringify(DEFAULT_PRODUCTS)
+  );
 
   saveProductsInventory();
-  resetAdminProductForm();
-  switchAdminTab("list");
+  renderAdminProductsList();
+
+  showToast(
+    AT("toastReset", "Original products restored.")
+  );
 }
 
-function resetToDefaultInventory() {
-  if (confirm(AT("confirmReset"))) {
-    productsInventory = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
-    saveProductsInventory();
-    renderAdminProductsList();
-      showToast(AT("toastReset"));
+// Review Filters
+function initializeReviewFilters() {
+  const select = $("admin-review-filter-select");
+
+  function syncReviewFilterSelect() {
+    if (!select) return;
+
+    const buttons = Array.from(
+      document.querySelectorAll(".review-filter-btn")
+    );
+
+    select.innerHTML = buttons.map(button => {
+      const filter = button.dataset.filter || "all";
+
+      const text = button.textContent
+        .replace(/\s+/g, " ")
+        .trim();
+
+      return `
+        <option value="${adminEscape(filter)}" ${filter === adminReviewsFilter ? "selected" : ""}>
+          ${adminEscape(text)}
+        </option>
+      `;
+    }).join("");
+  }
+
+  function setReviewFilter(filter) {
+    adminReviewsFilter = filter || "all";
+
+    document.querySelectorAll(
+      ".review-filter-btn"
+    ).forEach(button => {
+      button.classList.toggle(
+        "active",
+        button.dataset.filter === adminReviewsFilter
+      );
+    });
+
+    syncReviewFilterSelect();
+    renderAdminReviewsList();
+  }
+
+  document.querySelectorAll(
+    ".review-filter-btn"
+  ).forEach(button => {
+    button.addEventListener(
+      "click",
+      () => setReviewFilter(button.dataset.filter)
+    );
+  });
+
+  select?.addEventListener(
+    "change",
+    () => setReviewFilter(select.value)
+  );
+
+  const filterBox = document.querySelector(
+    ".admin-review-filters"
+  );
+
+  if (filterBox && select) {
+    syncReviewFilterSelect();
+
+    new MutationObserver(() => {
+      const labels = Array.from(
+        filterBox.querySelectorAll(".review-filter-btn")
+      ).map(button =>
+        button.textContent.replace(/\s+/g, " ").trim()
+      );
+
+      const current = Array.from(
+        select.options
+      ).map(option => option.textContent.trim());
+
+      if (labels.join("|") !== current.join("|")) {
+        syncReviewFilterSelect();
+      }
+    }).observe(filterBox, {
+      childList: true,
+      subtree: true,
+      characterData: true
+    });
   }
 }
 
-DG.ready(() => {
-  // the login box opens straight away on this page
-  showAdminLoginPrompt();
+// Product Colour Palettes
+function initializeProductPalettes() {
+  const select = $("form-prod-palette");
+  if (!select) return;
 
-  document.getElementById("admin-login-cancel-btn")?.addEventListener("click", () => DG.go("index.html"));
-  document.getElementById("admin-login-submit-btn")?.addEventListener("click", verifyAdminPassword);
-  document.getElementById("admin-password-input")?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") verifyAdminPassword();
+  select.addEventListener("change", () => {
+    const palette = PRODUCT_PALETTES[select.value];
+    if (!palette) return;
+
+    palette.colors.forEach((color, index) => {
+      const input = $("form-prod-c" + (index + 1));
+
+      if (input) input.value = color;
+    });
+
+    const tag = $("form-prod-tag");
+
+    if (tag && !tag.value) {
+      tag.value = palette.tag || "";
+    }
   });
-  document.getElementById("admin-close-dashboard-btn")?.addEventListener("click", () => DG.go("index.html"));
 
-  document.querySelectorAll(".dashboard-tab-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const tab = btn.getAttribute("data-tab");
-      if (tab === "form") resetAdminProductForm();
+  [1, 2, 3, 4].forEach(index => {
+    $("form-prod-c" + index)?.addEventListener(
+      "input",
+      () => {
+        select.value = "custom";
+      }
+    );
+  });
+}
+
+// Product Table Events
+function initializeProductTableEvents() {
+  $("admin-search")?.addEventListener(
+    "input",
+    renderAdminProductsList
+  );
+
+  $("admin-products-table-body")?.addEventListener(
+    "click",
+    event => {
+      if (!adminAuthorizedNow()) return;
+
+      const button = event.target.closest(
+        "[data-product-action]"
+      );
+
+      if (!button) return;
+
+      const id = button.dataset.productId;
+
+      if (button.dataset.productAction === "edit") {
+        editProductInAdmin(id);
+      }
+
+      if (button.dataset.productAction === "delete") {
+        deleteProductInAdmin(id);
+      }
+    }
+  );
+
+  $("admin-products-table-body")?.addEventListener(
+    "change",
+    async event => {
+      const input = event.target.closest(
+        "[data-toggle-id]"
+      );
+
+      if (!input) return;
+
+      const id = input.dataset.toggleId;
+      const available = input.checked;
+
+      if (
+        !adminAuthorizedNow() ||
+        !adminProductsLoaded ||
+        !firestoreProducts
+      ) {
+        input.checked = !available;
+        showToast("Products are still loading. Please wait.");
+        return;
+      }
+
+      const product = productsInventory.find(p => p.id === id);
+      if (!product) return;
+
+      // Optimistic UI: update only this switch. No re-render,
+      // no disabled/enabled flip (that drops focus and can scroll).
+      adminPendingToggles.add(id);
+      syncAvailabilitySwitch(input, available);
+
+      try {
+        await firestoreProducts.setProductAvailability(id, available);
+
+        showToast(
+          available
+            ? AT("toastOn", "Product available.")
+            : AT("toastOff", "Product unavailable.")
+        );
+      } catch (error) {
+        console.error(
+          "Firestore availability update failed:",
+          error
+        );
+
+        syncAvailabilitySwitch(input, !available);
+        showToast(
+          "Could not update availability. Please try again."
+        );
+      } finally {
+        adminPendingToggles.delete(id);
+        updateAdminStatValues();
+      }
+    }
+  );
+}
+
+// Review Action Events
+function initializeReviewActions() {
+  $("admin-reviews-list-container")?.addEventListener(
+    "click",
+    event => {
+      if (!adminAuthorizedNow()) return;
+
+      const button = event.target.closest(
+        "[data-review-action]"
+      );
+
+      if (!button) return;
+
+      const id = button.dataset.reviewId;
+      const action = button.dataset.reviewAction;
+
+      if (action === "approve") approveReview(id);
+      if (action === "reject") rejectReview(id);
+      if (action === "delete") deleteReview(id);
+    }
+  );
+}
+
+// Dashboard Events
+function initializeAdminDashboardEvents() {
+  document.querySelectorAll(
+    ".dashboard-tab-btn"
+  ).forEach(button => {
+    button.addEventListener("click", () => {
+      if (!adminAuthorizedNow()) return;
+
+      const tab = button.dataset.tab;
+
+      if (tab === "form") {
+        resetAdminProductForm();
+      }
+
       switchAdminTab(tab);
     });
   });
 
-  const reviewFilterSelect = document.getElementById("admin-review-filter-select");
-  // phones: the filter buttons are shown as a dropdown; keep its labels (with counts) in step with the buttons
-  const syncReviewFilterSelect = () => {
-    if (!reviewFilterSelect) return;
-    reviewFilterSelect.innerHTML = [...document.querySelectorAll(".review-filter-btn")].map(b => {
-      const f = b.getAttribute("data-filter") || "all";
-      return `<option value="${f}"${f === adminReviewsFilter ? " selected" : ""}>${b.textContent.replace(/\s+/g, " ").trim()}</option>`;
-    }).join("");
-  };
-  const setReviewFilter = f => {
-    adminReviewsFilter = f || "all";
-    document.querySelectorAll(".review-filter-btn").forEach(b => b.classList.toggle("active", (b.getAttribute("data-filter") || "all") === adminReviewsFilter));
-    syncReviewFilterSelect();
-    renderAdminReviewsList();
-  };
-  document.querySelectorAll(".review-filter-btn").forEach(btn => {
-    btn.addEventListener("click", () => setReviewFilter(btn.getAttribute("data-filter")));
-  });
-  reviewFilterSelect?.addEventListener("change", () => setReviewFilter(reviewFilterSelect.value));
-  const reviewFilterBox = document.querySelector(".admin-review-filters");
-  if (reviewFilterBox && reviewFilterSelect) {
-    syncReviewFilterSelect();
-    new MutationObserver(() => {
-      // counts/translations changed → refresh option text (only if it actually differs, avoids loops)
-      const labels = [...reviewFilterBox.querySelectorAll(".review-filter-btn")].map(b => b.textContent.replace(/\s+/g, " ").trim());
-      const cur = [...reviewFilterSelect.options].map(o => o.textContent);
-      if (labels.join("|") !== cur.join("|")) syncReviewFilterSelect();
-    }).observe(reviewFilterBox, { childList: true, subtree: true, characterData: true });
+  $("admin-new-product-btn")?.addEventListener(
+    "click",
+    () => {
+      if (!adminAuthorizedNow()) return;
+
+      resetAdminProductForm();
+      switchAdminTab("form");
+    }
+  );
+
+  $("admin-cancel-form-btn")?.addEventListener(
+    "click",
+    () => {
+      resetAdminProductForm();
+      switchAdminTab("list");
+    }
+  );
+
+  $("admin-back-btn")?.addEventListener(
+    "click",
+    () => {
+      resetAdminProductForm();
+      switchAdminTab("list");
+    }
+  );
+
+  // Disable local-only reset until Firestore reset is implemented.
+  const resetButton = $("admin-reset-catalog-btn");
+
+  if (resetButton) {
+    resetButton.disabled = true;
   }
 
-  document.getElementById("admin-new-product-btn")?.addEventListener("click", () => {
-    resetAdminProductForm();
-    switchAdminTab("form");
-  });
-  document.getElementById("admin-cancel-form-btn")?.addEventListener("click", () => {
-    resetAdminProductForm();
-    switchAdminTab("list");
-  });
-  document.getElementById("admin-reset-catalog-btn")?.addEventListener("click", resetToDefaultInventory);
-  document.getElementById("admin-product-edit-form")?.addEventListener("submit", handleSaveProductForm);
+  $("admin-product-edit-form")?.addEventListener(
+    "submit",
+    handleSaveProductForm
+  );
 
-  updateAdminPendingBadge();
+  $("admin-stats")?.addEventListener(
+    "click",
+    event => {
+      const button = event.target.closest("[data-go]");
 
-  /* Simple client helpers: search, availability switch, stat shortcuts, back link */
-  document.getElementById("admin-search")?.addEventListener("input", renderAdminProductsList);
-  document.getElementById("admin-products-table-body")?.addEventListener("change", (e) => {
-    const t = e.target.closest("[data-toggle-id]");
-    if (!t) return;
-    const p = productsInventory.find(x => x.id === t.dataset.toggleId);
-    if (!p) return;
-    p.available = t.checked;
-    saveProductsInventory();
-    renderAdminProductsList();
-    showToast(t.checked ? AT("toastOn") : AT("toastOff"));
+      if (button) {
+        switchAdminTab(button.dataset.go);
+      }
+    }
+  );
+
+  $("admin-menu-btn")?.addEventListener(
+    "click",
+    () => {
+      const open = !document.querySelector(
+        ".admin-dashboard-modal"
+      )?.classList.contains("nav-open");
+
+      setAdminNav(open);
+    }
+  );
+
+  $("admin-nav-backdrop")?.addEventListener(
+    "click",
+    () => setAdminNav(false)
+  );
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      setAdminNav(false);
+    }
   });
-  document.getElementById("admin-stats")?.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-go]");
-    if (b) switchAdminTab(b.dataset.go);
+
+  window.matchMedia(
+    "(min-width: 769px)"
+  ).addEventListener?.("change", event => {
+    if (event.matches) {
+      setAdminNav(false);
+    }
   });
-  document.getElementById("admin-back-btn")?.addEventListener("click", () => { resetAdminProductForm(); switchAdminTab("list"); });
+}
 
-  /* Re-draw every admin section whenever the site language changes */
-  window.addEventListener("dg:rerender", adminRerender);
+// Firebase Login Events
+function initializeAdminLoginEvents() {
+  $("admin-login-cancel-btn")?.addEventListener(
+    "click",
+    () => DG.go("index.html")
+  );
 
-  /* Mobile drawer */
-  document.getElementById("admin-menu-btn")?.addEventListener("click", () => {
-    const open = !document.querySelector(".admin-dashboard-modal")?.classList.contains("nav-open");
-    setAdminNav(open);
-  });
-  document.getElementById("admin-nav-backdrop")?.addEventListener("click", () => setAdminNav(false));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setAdminNav(false); });
-  window.matchMedia("(min-width: 769px)").addEventListener?.("change", (e) => { if (e.matches) setAdminNav(false); });
+  $("admin-login-submit-btn")?.addEventListener(
+    "click",
+    loginAdminWithFirebase
+  );
 
-  /* Admin form: preset colours */
-  (function () {
-    const sel = document.getElementById("form-prod-palette");
-    if (!sel) return;
-    sel.addEventListener("change", () => {
-      const pal = PRODUCT_PALETTES[sel.value];
-      if (!pal) return;
-      pal.colors.forEach((c, i) => { document.getElementById("form-prod-c" + (i + 1)).value = c; });
-      const tag = document.getElementById("form-prod-tag");
-      if (!tag.value) tag.value = pal.tag;
+  [
+    "admin-email-input",
+    "admin-password-input"
+  ].forEach(id => {
+    $(id)?.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        loginAdminWithFirebase();
+      }
     });
-    [1, 2, 3, 4].forEach(i => document.getElementById("form-prod-c" + i).addEventListener("input", () => { sel.value = "custom"; }));
-  })();
+  });
+
+  $("admin-close-dashboard-btn")?.addEventListener(
+    "click",
+    logoutAdminFromFirebase
+  );
+}
+
+// Initialize Admin Page
+DG.ready(() => {
+  showAdminLoginPrompt();
+
+  initializeAdminLoginEvents();
+  initializeAdminFirebase();
+  initializeAdminDashboardEvents();
+  initializeProductTableEvents();
+  initializeReviewActions();
+  initializeReviewFilters();
+  initializeProductPalettes();
+
+  window.addEventListener(
+    "dg:rerender",
+    adminRerender
+  );
 });
