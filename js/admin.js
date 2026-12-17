@@ -2177,3 +2177,76 @@ function resetAdminAboutSession() {
         adminAboutModule.resetAboutManager();
     }
 }
+
+// Admin password visibility toggle
+(function () {
+  function initPasswordToggle() {
+    const input = document.getElementById("admin-password-input");
+    const button = document.getElementById("admin-password-toggle");
+
+    if (!input || !button) return;
+
+    const labels = {
+      en: ["Show password", "Hide password"],
+      si: ["මුරපදය පෙන්වන්න", "මුරපදය සඟවන්න"],
+      ta: ["கடவுச்சொல்லைக் காட்டு", "கடவுச்சொல்லை மறை"]
+    };
+
+    function refresh() {
+      const visible = input.type === "text";
+      const lang = document.documentElement.lang.split("-")[0];
+      const label = (labels[lang] || labels.en)[visible ? 1 : 0];
+
+      button.setAttribute("aria-label", label);
+      button.setAttribute("aria-pressed", String(visible));
+      button.title = label;
+
+      button.querySelector(".password-eye").hidden = visible;
+      button.querySelector(".password-eye-off").hidden = !visible;
+    }
+
+    function hidePassword() {
+      input.type = "password";
+      refresh();
+    }
+
+    button.addEventListener("click", () => {
+      input.type = input.type === "password" ? "text" : "password";
+      refresh();
+    });
+
+    document.getElementById("admin-login-submit-btn")
+      ?.addEventListener("click", hidePassword, true);
+
+    document.getElementById("admin-login-cancel-btn")
+      ?.addEventListener("click", hidePassword, true);
+
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter") hidePassword();
+    }, true);
+
+    new MutationObserver(refresh).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["lang"]
+    });
+
+    const modal = input.closest(".modal-backdrop");
+
+    if (modal) {
+      new MutationObserver(() => {
+        if (!modal.classList.contains("open")) hidePassword();
+      }).observe(modal, {
+        attributes: true,
+        attributeFilter: ["class"]
+      });
+    }
+
+    hidePassword();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initPasswordToggle);
+  } else {
+    initPasswordToggle();
+  }
+})();

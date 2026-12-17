@@ -48,7 +48,26 @@
         </div>
         <div class="form-group">
           <label class="form-label" for="admin-password-input" data-i18n="a_passLabel">Admin Password</label>
-          <input type="password" id="admin-password-input" class="form-control" placeholder="Enter admin password" data-i18n-placeholder="adminPassPlaceholder" autocomplete="current-password" required>
+          <div class="admin-password-wrapper">
+  <input type="password" id="admin-password-input" class="form-control" placeholder="Enter admin password" data-i18n-placeholder="adminPassPlaceholder" autocomplete="current-password" required>
+  <button type="button"
+          id="admin-password-toggle"
+          class="admin-password-toggle"
+          aria-label="Show password"
+          aria-controls="admin-password-input"
+          aria-pressed="false"
+          title="Show password">
+    <svg class="password-eye" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </svg>
+    <svg class="password-eye-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/>
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M3 3l18 18"/>
+    </svg>
+  </button>
+</div>
         </div>
         <p id="admin-login-error" role="alert" aria-live="polite" style="display:none;color:#b91c1c;"></p>
         <div class="admin-login-actions">
