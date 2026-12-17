@@ -5,83 +5,322 @@
      with a clickable hotspot over every jar
    ============================================================ */
 
-/* Hotspots over images/hero-products.webp.
-   l / t / w / h are percentages of the image, so they scale with it.
-   If you replace the image, adjust these numbers. */
-const HERO_SPOTS = [
-  { id: "dg-001", l: 8.3,  t: 19.8, w: 14.9, h: 28.0 },  // Lunu Dehi 250g
-  { id: "dg-004", l: 22.8, t: 16.0, w: 16.2, h: 31.8 },  // Lunu Dehi 350g
-  { id: "dg-003", l: 38.3, t: 10.3, w: 18.6, h: 37.6 },  // Lunu Dehi 500g
-  { id: "dg-006", l: 55.9, t: 1.8,  w: 23.5, h: 46.0 },  // Lunu Dehi 1kg
-  { id: "dg-011", l: 78.9, t: 15.7, w: 15.3, h: 34.0 },  // Cinnamon Powder
-  { id: "dg-002", l: 4.8,  t: 47.9, w: 17.8, h: 36.8 },  // Spiced 250g
-  { id: "dg-007", l: 22.2, t: 47.9, w: 16.1, h: 37.7 },  // Spiced (400g product)
-  { id: "dg-008", l: 37.8, t: 48.3, w: 17.0, h: 39.0 },  // Chicken Sambal
-  { id: "dg-009", l: 54.4, t: 48.3, w: 17.3, h: 39.0 },  // Fish Sambal
-  { id: "dg-010", l: 72.2, t: 49.7, w: 23.8, h: 37.3 }   // Cinnamon Tea
-];
+
+/* ===== Dynamic Firestore Hero Showcase ===== */
+
+let heroTimer = null;
+let heroGeneration = 0;
 
 function renderHeroShowcase() {
-  const root = document.getElementById("hero-showcase");
-  if (!root) return;
-  const nm = p => p.name[currentLanguage] || p.name.en;
+    const root = document.getElementById("hero-showcase");
 
-  const spots = HERO_SPOTS.map(s => {
-    const p = productsInventory.find(x => x.id === s.id);
-    if (!p) return "";
-    return `<a class="hero-spot" href="product.html?id=${encodeURIComponent(p.id)}" aria-label="${nm(p)}"
-      style="left:${s.l}%;top:${s.t}%;width:${s.w}%;height:${s.h}%"><span class="hero-spot-tip">${nm(p)}</span></a>`;
-  }).join("");
+    if (!root) return;
 
-  root.innerHTML = `
-    <div class="hero-bg-shape" aria-hidden="true"></div>
-    <div class="container hero-showcase-inner">
-      <div class="hero-copy">
-        <span class="hero-kicker">DG PRODUCTS</span>
-        <h1 class="hero-title">${getTranslation("heroTitle", "Authentic Taste of Ceylon")}</h1>
-        <p class="hero-sub">${getTranslation("heroSub", "")}</p>
-        <div class="hero-cta-group">
-          <a href="shop.html" class="btn-primary hero-shop-btn"><span>${getTranslation("heroShopAll", "Shop all products")}</span> ${icon("arrow-right", 16)}</a>
-          <a href="about.html" class="hero-ghost-btn">${getTranslation("navAbout", "About Us")}</a>
-        </div>
-      </div>
-      <div class="hero-stage" id="hero-stage">
-        <div class="hero-glow" aria-hidden="true"></div>
-        <div class="hero-tilt">
-          <div class="hero-float">
-            <img class="hero-products-img" src="images/hero-products.webp" width="1200" height="900"
-              alt="DG PRODUCTS range: Lunu Dehi, spiced lime pickle, sambals, cinnamon powder and cinnamon tea"
-              fetchpriority="high" decoding="async" />
-            <div class="hero-spots">${spots}</div>
-          </div>
-        </div>
-        <div class="hero-ground-shadow" aria-hidden="true"></div>
-      </div>
-    </div>`;
+    clearTimeout(heroTimer);
 
-  initHeroTilt();
+    const generation = ++heroGeneration;
+
+    const products = productsInventory
+        .filter(p => p.main && p.image)
+        .sort((a, b) =>
+            Number(isProductAvailable(b)) -
+            Number(isProductAvailable(a)) ||
+            String(a.name?.en || "").localeCompare(
+                String(b.name?.en || "")
+            )
+        );
+
+    root.innerHTML = `
+        <div class="hero-bg-shape" aria-hidden="true"></div>
+
+        <div class="container hero-showcase-inner">
+
+            <div class="hero-copy">
+                <span class="hero-kicker">DG PRODUCTS</span>
+
+                <h1 class="hero-title">
+                    ${getTranslation("heroTitle", "Authentic Taste of Ceylon")}
+                </h1>
+
+                <p class="hero-sub">
+                    ${getTranslation("heroSub", "")}
+                </p>
+
+                <div class="hero-cta-group">
+                    <a href="shop.html" class="btn-primary hero-shop-btn">
+                        <span>${getTranslation("heroShopAll", "Shop all products")}</span>
+                        ${icon("arrow-right", 16)}
+                    </a>
+
+                    <a href="about.html" class="hero-ghost-btn">
+                        ${getTranslation("navAbout", "About Us")}
+                    </a>
+                </div>
+            </div>
+
+            <div class="hero-stage hero-slider-stage">
+
+                <div class="hero-glow" aria-hidden="true"></div>
+
+                <div class="hero-slider-window">
+
+                    <a id="hero-slide-link"
+                       class="hero-slide-link"
+                       href="shop.html">
+
+                        <img id="hero-slide-image"
+                             class="hero-slide-image"
+                             alt=""
+                             decoding="async"
+                             fetchpriority="high">
+
+                    </a>
+
+                </div>
+
+                <div class="hero-slider-shadow"
+                     aria-hidden="true"></div>
+
+                <div class="hero-slider-caption">
+
+                    <div id="hero-slide-name"
+                         class="hero-slide-name"></div>
+
+                    <div id="hero-slide-status"
+                         class="hero-slide-status"></div>
+
+                </div>
+
+                <div class="hero-slider-controls">
+
+                    <button type="button"
+                            id="hero-prev"
+                            aria-label="${getTranslation("previousProduct")}">
+                        &#10094;
+                    </button>
+
+                    <div id="hero-slider-dots"
+                         class="hero-slider-dots"></div>
+
+                    <button type="button"
+                            id="hero-next"
+                            aria-label="${getTranslation("nextProduct")}">
+                        &#10095;
+                    </button>
+
+                    <button type="button"
+                            id="hero-pause"
+                            aria-label="${getTranslation("pauseAnimation")}">
+                        &#10074;&#10074;
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>`;
+
+    const stage = root.querySelector(".hero-slider-stage");
+    const link = root.querySelector("#hero-slide-link");
+    const image = root.querySelector("#hero-slide-image");
+    const name = root.querySelector("#hero-slide-name");
+    const status = root.querySelector("#hero-slide-status");
+    const dots = root.querySelector("#hero-slider-dots");
+    const controls = root.querySelector(".hero-slider-controls");
+    const pauseButton = root.querySelector("#hero-pause");
+
+    if (!products.length) {
+        stage.hidden = true;
+        return;
+    }
+
+    const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    let index = 0;
+    let paused = reducedMotion;
+    let transitionId = 0;
+
+    function scheduleNext() {
+        clearTimeout(heroTimer);
+
+        if (paused || products.length < 2) return;
+
+        heroTimer = setTimeout(() => {
+            if (generation !== heroGeneration) return;
+
+            showSlide(index + 1, true);
+        }, 3000);
+    }
+
+    function updatePauseButton() {
+        pauseButton.textContent = paused ? "\u25B6" : "\u275A\u275A";
+
+        pauseButton.setAttribute(
+            "aria-label",
+            getTranslation(paused ? "playAnimation" : "pauseAnimation")
+        );
+    }
+
+    function paintSlide(nextIndex) {
+        index = (
+            (nextIndex % products.length) +
+            products.length
+        ) % products.length;
+
+        const product = products[index];
+
+        const productName =
+            product.name?.[currentLanguage] ||
+            product.name?.en ||
+            "DG PRODUCTS";
+
+        link.href =
+            "product.html?id=" +
+            encodeURIComponent(product.id);
+
+        link.setAttribute("aria-label", productName);
+
+        image.alt = productName;
+
+        image.onerror = () => {
+            image.onerror = null;
+            image.src = "images/logo.png";
+        };
+
+        image.src = cld(product.image, 900);
+
+        name.textContent = productName;
+
+        status.textContent =
+            isProductComingSoon(product)
+                ? comingSoonText()
+                : "";
+
+        status.hidden = !status.textContent;
+
+        Array.from(dots.children).forEach((dot, i) => {
+            dot.classList.toggle("active", i === index);
+            dot.setAttribute(
+                "aria-pressed",
+                String(i === index)
+            );
+        });
+
+        if (products.length > 1) {
+            const next = products[
+                (index + 1) % products.length
+            ];
+
+            const preload = new Image();
+            preload.src = cld(next.image, 900);
+        }
+    }
+
+    function showSlide(nextIndex, animate = false) {
+        clearTimeout(heroTimer);
+
+        const token = ++transitionId;
+
+        link.getAnimations().forEach(a => a.cancel());
+
+        if (!animate || reducedMotion || paused) {
+            paintSlide(nextIndex);
+            scheduleNext();
+            return;
+        }
+
+        const exit = link.animate([
+            { transform: "translateX(0)", opacity: 1 },
+            { transform: "translateX(-110%)", opacity: 0 }
+        ], {
+            duration: 800,
+            easing: "cubic-bezier(.55,0,.8,.45)",
+            fill: "forwards"
+        });
+
+        exit.finished.then(() => {
+            if (
+                generation !== heroGeneration ||
+                token !== transitionId
+            ) return;
+
+            exit.cancel();
+
+            paintSlide(nextIndex);
+
+            const enter = link.animate([
+                { transform: "translateX(110%)", opacity: 0 },
+                { transform: "translateX(0)", opacity: 1 }
+            ], {
+                duration: 800,
+                easing: "cubic-bezier(.16,1,.3,1)"
+            });
+
+            enter.finished.then(() => {
+                if (
+                    generation === heroGeneration &&
+                    token === transitionId
+                ) scheduleNext();
+            }).catch(() => {});
+
+        }).catch(() => {});
+    }
+
+    products.forEach((product, i) => {
+        const dot = document.createElement("button");
+
+        dot.type = "button";
+        dot.className = "hero-slider-dot";
+
+        dot.setAttribute(
+            "aria-label",
+            product.name?.[currentLanguage] ||
+            product.name?.en ||
+            tf("productNumber", {n:i+1})
+        );
+
+        dot.addEventListener("click", () => {
+            showSlide(i);
+        });
+
+        dots.appendChild(dot);
+    });
+
+    root.querySelector("#hero-prev")
+        .addEventListener("click", () => {
+            showSlide(index - 1);
+        });
+
+    root.querySelector("#hero-next")
+        .addEventListener("click", () => {
+            showSlide(index + 1);
+        });
+
+    pauseButton.addEventListener("click", () => {
+        paused = !paused;
+
+        ++transitionId;
+
+        link.getAnimations().forEach(a => a.cancel());
+
+        clearTimeout(heroTimer);
+
+        updatePauseButton();
+
+        if (!paused) scheduleNext();
+    });
+
+    controls.hidden = products.length < 2;
+
+    updatePauseButton();
+
+    paintSlide(0);
+
+    scheduleNext();
 }
 
-/* Mouse-only 3D tilt. Touch screens just get the floating animation. */
-function initHeroTilt() {
-  const stage = document.getElementById("hero-stage");
-  if (!stage) return;
-  if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const tilt = stage.querySelector(".hero-tilt");
-
-  stage.addEventListener("pointermove", e => {
-    const r = stage.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5;
-    const y = (e.clientY - r.top) / r.height - 0.5;
-    tilt.style.setProperty("--ry", (x * 10).toFixed(2) + "deg");
-    tilt.style.setProperty("--rx", (-y * 8).toFixed(2) + "deg");
-  });
-  stage.addEventListener("pointerleave", () => {
-    tilt.style.setProperty("--ry", "0deg");
-    tilt.style.setProperty("--rx", "0deg");
-  });
-}
 
 /* Intro splash: shown once per browser session, not on every page */
 function initSplash() {
@@ -126,7 +365,7 @@ function initShopFab() {
 DG.ready(() => {
   initSplash();
   initShopFab();
-  window.addEventListener("dg:rerender", renderHeroShowcase);
+  window.addEventListener("dg:rerender", renderHeroShowcase); renderHeroShowcase();
 });
 
 /* ============================================================
@@ -169,7 +408,7 @@ function renderHomeAboutGallery(content) {
         link.href = "about.html";
 
         const alt =
-            `DG PRODUCTS - Business Photo ${index + 1}`;
+            tf("galleryPhoto", {n:index+1});
 
         link.setAttribute("aria-label", alt);
 
@@ -229,4 +468,13 @@ async function initializeHomeAboutGallery() {
 
 DG.ready(() => {
     initializeHomeAboutGallery();
+});
+
+window.addEventListener("dg:rerender", () => {
+    document.querySelectorAll("#home-about-gallery .about-gallery-item").forEach((link, index) => {
+        const alt = tf("galleryPhoto", {n:index+1});
+        link.setAttribute("aria-label", alt);
+        const img = link.querySelector("img");
+        if (img) img.alt = alt;
+    });
 });

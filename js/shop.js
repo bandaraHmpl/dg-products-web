@@ -11,7 +11,7 @@ const SHOP_FILTERS = ["all", "available", "main"];
 
 function productsForFilter(filter) {
   if (filter === "available") return productsInventory.filter(isProductAvailable);
-  if (filter === "main") return productsInventory.filter(p => p.main && isProductAvailable(p));
+  if (filter === "main") return productsInventory.filter(p => p.main);
   // "all": products you can order come first
   return [...productsInventory].sort((a, b) => Number(isProductAvailable(b)) - Number(isProductAvailable(a)));
 }
@@ -62,10 +62,16 @@ function renderProductsGrid() {
   const countEl = document.getElementById("shop-counter-text");
   if (!grid) return;
 
+  if (!firestoreProductsLoaded) {
+    const message = getTranslation(firestoreProductsFailed ? "loadProductsFailed" : "loadingProducts");
+    if (countEl) countEl.textContent = message;
+    grid.innerHTML = '<div class="empty-products-view"><p>' + escapeHtml(message) + '</p></div>';
+    return;
+  }
   const filtered = productsForFilter(activeFilter);
 
   if (countEl) {
-    const countTemplate = getTranslation("showingCount", "Showing {count} handcrafted items");
+    const countTemplate = getTranslation("showingCount", "Showing {count} products");
     countEl.textContent = countTemplate.replace("{count}", filtered.length);
   }
 
@@ -86,12 +92,13 @@ function renderProductsGrid() {
   }
 
   grid.innerHTML = filtered.map(product => {
-    const localizedName = product.name[currentLanguage] || product.name.en;
-    const localizedDesc = product.description?.[currentLanguage] || product.description?.en || "";
+    const localizedName = escapeHtml(localizedField(product.name));
+    const localizedDesc = escapeHtml(localizedField(product.description));
     const formattedPrice = formatPrice(product.priceLkr);
-    const weight = product.weight || "250g";
+    const weight = escapeHtml(product.weight || "");
+    const tag = escapeHtml(localizedProductTag(product));
     const catName = getCategoryName(product.category);
-    const available = isProductAvailable(product);
+    const available = isProductAvailable(product); const comingSoon = isProductComingSoon(product);
 
     const ratingStats = getProductRatingStats(product.id);
     const ratingBadgeHtml = available && ratingStats.count > 0
@@ -100,15 +107,15 @@ function renderProductsGrid() {
 
     const action = available
       ? `<span class="card-action-btn"><span>${getTranslation("btnViewDetails")}</span> ${icon("arrow-right", 14)}</span>`
-      : `<span class="card-unavailable-pill">${icon("frown", 14)} <span>${getTranslation("cardUnavailable")}</span></span>`;
+      : comingSoon ? `<span class="card-coming-soon-pill">${comingSoonText()}</span>` : `<span class="card-unavailable-pill">${icon("frown", 14)} <span>${getTranslation("cardUnavailable")}</span></span>`;
 
     return `
-      <a class="product-card ${available ? "" : "is-unavailable"}" href="product.html?id=${encodeURIComponent(product.id)}" style="${paletteStyle(product)}">
+      <a class="product-card ${available ? "" : comingSoon ? "is-coming-soon" : "is-unavailable"}" href="product.html?id=${encodeURIComponent(product.id)}" style="${paletteStyle(product)}">
         <div class="card-media-wrapper">
-          <img src="${cld(product.image, 700, true)}" alt="${localizedName}" class="card-media-img" loading="lazy" onerror="imgFallback(this)" />
-          <span class="card-weight-badge tabular">${weight}</span>
-          ${available && product.tag ? `<span class="card-tag-badge">${product.tag}</span>` : ""}
-          ${available ? "" : `<span class="card-sad-overlay" aria-hidden="true">${icon("frown", 34)}</span>`}
+          <img src="${escapeHtml(cld(product.image, 700))}" alt="${localizedName}" class="card-media-img" loading="lazy" onerror="imgFallback(this)" />
+          ${comingSoon || !weight ? "" : `<span class="card-weight-badge tabular">${weight}</span>`}
+          ${comingSoon ? `<span class="card-tag-badge coming-soon-badge">${comingSoonText()}</span>` : available && tag ? `<span class="card-tag-badge">${tag}</span>` : ""}
+          ${available || comingSoon ? "" : `<span class="card-sad-overlay" aria-hidden="true">${icon("frown", 34)}</span>`}
         </div>
         <div class="card-body">
           <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -118,7 +125,7 @@ function renderProductsGrid() {
           <h3 class="card-title">${localizedName}</h3>
           <p class="card-excerpt">${localizedDesc}</p>
           <div class="card-footer-row">
-            <div class="card-price-block">
+            <div class="card-price-block" ${comingSoon ? "hidden" : ""}>
               <span class="card-price-label">${getTranslation("priceLabel")}</span>
               <span class="card-price-value tabular">${formattedPrice}</span>
             </div>

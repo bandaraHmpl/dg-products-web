@@ -99,15 +99,15 @@ function renderProductDetail(product) {
   const container = document.getElementById("product-detail-content");
   if (!container) return;
 
-  const localizedName = product.name[currentLanguage] || product.name.en;
-  const localizedDesc = product.description?.[currentLanguage] || product.description?.en || "";
-  const localizedAddInfo = product.additionalInfo?.[currentLanguage] || product.additionalInfo?.en || "";
+  const localizedName = localizedField(product.name);
+  const localizedDesc = escapeHtml(localizedField(product.description));
+  const localizedAddInfo = escapeHtml(localizedField(product.additionalInfo));
   const unitPriceFormatted = formatPrice(product.priceLkr);
   const totalAmountFormatted = formatPrice(product.priceLkr * currentDetailQuantity);
 
   const catName = getCategoryName(product.category);
 
-  const available = isProductAvailable(product);
+  const available = isProductAvailable(product); const comingSoon = isProductComingSoon(product);
   const waUrl = generateWhatsAppOrderUrl(product, currentDetailQuantity);
 
   const galleryImgs = [...new Set([
@@ -126,7 +126,7 @@ function renderProductDetail(product) {
   galleryImgs.forEach((imgSrc, idx) => {
     thumbsHtml += `
       <div class="detail-thumb ${idx === 0 ? 'active' : ''}" data-img-src="${galleryEscape(cld(imgSrc, 1000))}">
-        <img src="${galleryEscape(cld(imgSrc, 200, true))}" alt="Thumbnail ${idx + 1}" onerror="imgFallback(this)" />
+        <img src="${galleryEscape(cld(imgSrc, 200))}" alt="${tf("photoNumber", {n: idx + 1})}" onerror="imgFallback(this)" />
       </div>
     `;
   });
@@ -159,7 +159,7 @@ function renderProductDetail(product) {
                 </div>
               </div>
             </div>
-            <span class="testimonial-date tabular">${escapeReviewHtml(r.date)}</span>
+            <span class="testimonial-date tabular">${escapeReviewHtml(localizeReviewDate(r))}</span>
           </div>
           <div class="stars-row" style="margin: 6px 0 4px; font-size:1rem;">
             ${stars}
@@ -177,14 +177,14 @@ function renderProductDetail(product) {
       ${icon("arrow-left", 16)} <span>${getTranslation("pdpBack")}</span>
     </a>
 
-    <div class="pdp-tagbar"><span>${product.tag || ""}</span>${paletteFor(product).map(c => `<i style="background:${c}"></i>`).join("")}</div>
+    <div class="pdp-tagbar"><span>${comingSoon ? comingSoonText() : escapeHtml(localizedProductTag(product))}</span>${paletteFor(product).map(c => `<i style="background:${c}"></i>`).join("")}</div>
     <div class="detail-grid">
       <div class="detail-gallery">
         <div class="detail-main-image-wrap">
           <img
             id="pdp-main-image"
             src="${galleryEscape(cld(product.image, 1000))}"
-            alt="${localizedName}"
+            alt="${escapeHtml(localizedName)}"
             class="detail-main-image"
             onerror="imgFallback(this)"
           />
@@ -196,31 +196,31 @@ function renderProductDetail(product) {
 
       <div class="detail-info-col">
         <span class="detail-category-kicker">${catName} · ${BRAND_INFO.name}</span>
-        <h1 class="detail-title">${localizedName}</h1>
+        <h1 class="detail-title">${escapeHtml(localizedName)}</h1>
 
         <div class="detail-price-box">
-          <span class="detail-price tabular">${unitPriceFormatted}</span>
+          ${comingSoon ? "" : `<span class="detail-price tabular">${unitPriceFormatted}</span>`}
           ${available ? `<span class="detail-stock-status">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
             ${getTranslation("pdpStock")}
-          </span>` : `<span class="detail-stock-status is-out">${icon("frown", 14)} ${getTranslation("pdpUnavailable")}</span>`}
+          </span>` : comingSoon ? `<span class="detail-stock-status is-coming-soon">${comingSoonText()}</span>` : `<span class="detail-stock-status is-out">${icon("frown", 14)} ${getTranslation("pdpUnavailable")}</span>`}
         </div>
 
         ${available ? `
-        <div class="detail-option-group">
+        <div class="detail-option-group" ${comingSoon ? "hidden" : ""}>
           <div class="detail-option-title">${getTranslation("pdpSelectWeight")}</div>
           <div>
-            <span class="detail-weight-pill active">${product.weight || "250g"}</span>
+            <span class="detail-weight-pill active">${escapeHtml(product.weight || "")}</span>
           </div>
         </div>
 
-        <div class="detail-option-group">
+        <div class="detail-option-group" ${comingSoon ? "hidden" : ""}>
           <div class="detail-option-title">${getTranslation("pdpQuantity")}</div>
           <div class="detail-purchase-row">
             <div class="quantity-stepper">
-              <button id="pdp-qty-minus" class="stepper-btn" aria-label="Decrease quantity">${icon("minus", 16)}</button>
+              <button id="pdp-qty-minus" class="stepper-btn" aria-label="${getTranslation("decreaseQuantity")}">${icon("minus", 16)}</button>
               <input id="pdp-qty-input" type="text" class="stepper-input tabular" value="${currentDetailQuantity}" readonly />
-              <button id="pdp-qty-plus" class="stepper-btn" aria-label="Increase quantity">${icon("plus", 16)}</button>
+              <button id="pdp-qty-plus" class="stepper-btn" aria-label="${getTranslation("increaseQuantity")}">${icon("plus", 16)}</button>
             </div>
 
             <a
@@ -241,15 +241,15 @@ function renderProductDetail(product) {
           </button>
         </div>
         ` : `
-        <div class="detail-option-group">
+        <div class="detail-option-group" ${comingSoon ? "hidden" : ""}>
           <div class="detail-option-title">${getTranslation("pdpSelectWeight")}</div>
-          <div><span class="detail-weight-pill active">${product.weight || "250g"}</span></div>
+          <div><span class="detail-weight-pill active">${escapeHtml(product.weight || "")}</span></div>
         </div>
         <div class="oops-card" role="status">
-          <div class="oops-face">${icon("frown", 56)}</div>
+          <div class="oops-face">${comingSoon ? "" : icon("frown", 56)}</div>
           <div class="oops-body">
-            <h3 class="oops-title">${getTranslation("oopsTitle")}</h3>
-            <p class="oops-text">${getTranslation("oopsText")}</p>
+            <h3 class="oops-title">${comingSoon ? comingSoonText() : getTranslation("oopsTitle")}</h3>
+            <p class="oops-text">${comingSoon ? comingSoonDescription() : getTranslation("oopsText")}</p>
             <div class="oops-actions">
               <a href="shop.html?filter=available" class="btn-primary"><span>${getTranslation("oopsBtn")}</span> ${icon("arrow-right", 16)}</a>
               <button type="button" id="pdp-share-btn" class="btn-secondary" style="font-size:0.85rem; padding:8px 16px;">${icon("share-2", 16)} <span>${getTranslation("btnShareProduct")}</span></button>
@@ -264,57 +264,12 @@ function renderProductDetail(product) {
               ${getTranslation("pdpDescTitle")}
             </h3>
             <div class="detail-prose">
-              <p>${localizedDesc}</p>
-              <p>${localizedAddInfo}</p>
+              ${localizedDesc ? `<p>${localizedDesc}</p>` : ""}
+              ${localizedAddInfo ? `<p>${localizedAddInfo}</p>` : ""}
             </div>
           </div>
 
-          <div class="detail-content-card">
-            <h3 class="detail-section-heading">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-              ${getTranslation("pdpInfoTitle")}
-            </h3>
-            <table class="detail-info-table">
-              <tbody>
-                <tr>
-                  <th>${getTranslation("thWeight")}</th>
-                  <td class="tabular">${product.weight || "250g"}</td>
-                </tr>
-                <tr>
-                  <th>${getTranslation("thIngredients")}</th>
-                  <td>${getTranslation("ingredientsText")}</td>
-                </tr>
-                <tr>
-                  <th>${getTranslation("thSugar")}</th>
-                  <td class="tabular">0.07g / 100g</td>
-                </tr>
-                <tr>
-                  <th>${getTranslation("thSalt")}</th>
-                  <td class="tabular">7.36g / 100g</td>
-                </tr>
-                <tr>
-                  <th>${getTranslation("thFat")}</th>
-                  <td class="tabular">0.67g / 100g</td>
-                </tr>
-                <tr>
-                  <th>${getTranslation("thShelfLife")}</th>
-                  <td>${getTranslation("shelfLifeText")}</td>
-                </tr>
-                <tr>
-                  <th>${getTranslation("thStorage")}</th>
-                  <td>${getTranslation("storageText")}</td>
-                </tr>
-                <tr>
-                  <th>${getTranslation("thOrigin")}</th>
-                  <td>${getTranslation("originText")}</td>
-                </tr>
-                <tr>
-                  <th>${getTranslation("thRegNo")}</th>
-                  <td class="tabular">${getTranslation("regNoText")}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+
 
           <div class="detail-content-card pdp-reviews-container">
             <div class="reviews-header-row">
@@ -363,16 +318,16 @@ function renderProductDetail(product) {
                 ${getTranslation("reviewModalTitle", "Share Your Experience")}
               </h4>
               <form id="pdp-new-review-form">
-                <input type="hidden" id="rev-form-product-id" value="${product.id}" />
+                <input type="hidden" id="rev-form-product-id" value="${escapeHtml(product.id)}" />
 
                 <div class="form-group">
                   <label class="form-label">${getTranslation("lblYourRating")}</label>
                   <div class="star-rating-interactive" id="interactive-star-picker">
-                    <button type="button" class="star-input-btn selected" data-star="1" aria-label="1 star">${icon("star", 28, "star-filled", true)}</button>
-                    <button type="button" class="star-input-btn selected" data-star="2" aria-label="2 stars">${icon("star", 28, "star-filled", true)}</button>
-                    <button type="button" class="star-input-btn selected" data-star="3" aria-label="3 stars">${icon("star", 28, "star-filled", true)}</button>
-                    <button type="button" class="star-input-btn selected" data-star="4" aria-label="4 stars">${icon("star", 28, "star-filled", true)}</button>
-                    <button type="button" class="star-input-btn selected" data-star="5" aria-label="5 stars">${icon("star", 28, "star-filled", true)}</button>
+                    <button type="button" class="star-input-btn selected" data-star="1" aria-label="${tf("starNumber", {n:1})}">${icon("star", 28, "star-filled", true)}</button>
+                    <button type="button" class="star-input-btn selected" data-star="2" aria-label="${tf("starNumber", {n:2})}">${icon("star", 28, "star-filled", true)}</button>
+                    <button type="button" class="star-input-btn selected" data-star="3" aria-label="${tf("starNumber", {n:3})}">${icon("star", 28, "star-filled", true)}</button>
+                    <button type="button" class="star-input-btn selected" data-star="4" aria-label="${tf("starNumber", {n:4})}">${icon("star", 28, "star-filled", true)}</button>
+                    <button type="button" class="star-input-btn selected" data-star="5" aria-label="${tf("starNumber", {n:5})}">${icon("star", 28, "star-filled", true)}</button>
                     <span id="star-picker-hint" class="star-rating-hint">5 - ${reviewText("excellent")}</span>
                   </div>
                   <input type="hidden" id="rev-form-rating" value="5" />
@@ -498,13 +453,13 @@ function renderProductDetail(product) {
         if (s <= val) b.classList.add("hovered");
         else b.classList.remove("hovered");
       });
-      if (starHint) starHint.textContent = ratingLabels[val] || `${val} Stars`;
+      if (starHint) starHint.textContent = ratingLabels[val] || `${tf("starNumber", {n: val})}`;
     });
 
     btn.addEventListener("mouseleave", () => {
       starBtns.forEach(b => b.classList.remove("hovered"));
       const currentVal = parseInt(starInput?.value || "5", 10);
-      if (starHint) starHint.textContent = ratingLabels[currentVal] || `${currentVal} Stars`;
+      if (starHint) starHint.textContent = ratingLabels[currentVal] || `${tf("starNumber", {n: currentVal})}`;
     });
 
     btn.addEventListener("click", () => {
@@ -515,7 +470,7 @@ function renderProductDetail(product) {
         if (s <= val) b.classList.add("selected");
         else b.classList.remove("selected");
       });
-      if (starHint) starHint.textContent = ratingLabels[val] || `${val} Stars`;
+      if (starHint) starHint.textContent = ratingLabels[val] || `${tf("starNumber", {n: val})}`;
     });
   });
 
@@ -620,8 +575,8 @@ function renderProductDetail(product) {
 }
 
 function generateWhatsAppOrderUrl(product, quantity = 1) {
-  const localizedName = product.name[currentLanguage] || product.name.en;
-  const weight = product.weight || "250g";
+  const localizedName = localizedField(product.name);
+  const weight = product.weight || "";
   const unitPriceFormatted = formatPrice(product.priceLkr);
   const totalAmountFormatted = formatPrice(product.priceLkr * quantity);
 
@@ -644,7 +599,7 @@ function generateWhatsAppOrderUrl(product, quantity = 1) {
 
 ${prompt}
 
-(Brand: ${BRAND_INFO.name})`;
+(${getTranslation("waBrand")}: ${BRAND_INFO.name})`;
 
   return `https://wa.me/${WHATSAPP_PHONE_NUMBER}?text=${encodeURIComponent(messageText)}`;
 }
@@ -656,7 +611,7 @@ function productUrl(product) {
 
 /* Share button: phone share sheet when available, otherwise WhatsApp */
 async function shareProduct(product) {
-  const name = product.name[currentLanguage] || product.name.en;
+  const name = localizedField(product.name);
   const url = productUrl(product);
   const text = getTranslation("shareText") + " " + name;
   if (navigator.share) {
@@ -678,8 +633,8 @@ function upsertMeta(attr, key, content) {
 }
 
 function updateProductMeta(product) {
-  const name = product.name[currentLanguage] || product.name.en;
-  const desc = (product.description?.[currentLanguage] || product.description?.en || "").slice(0, 160);
+  const name = localizedField(product.name);
+  const desc = localizedField(product.description).slice(0, 160);
   const url = productUrl(product);
   const image = new URL(cld(product.image, 1200), window.location.href).href;
 
@@ -711,7 +666,7 @@ function updateProductMeta(product) {
       availability: isProductAvailable(product) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
     }
   };
-  if (stats.count > 0) {
+  if (isProductComingSoon(product)) delete ld.offers; if (stats.count > 0) {
     ld.aggregateRating = { "@type": "AggregateRating", ratingValue: stats.average, reviewCount: stats.count };
   }
   let script = document.getElementById("product-jsonld");
@@ -724,7 +679,7 @@ function updateProductMeta(product) {
   script.textContent = JSON.stringify(ld);
 }
 
-function renderProductPage() {
+function renderProductPage() { selectedProduct = productsInventory.find(p => p.id === new URLSearchParams(window.location.search).get("id")) || null;
   if (reviewSubmissionInProgress) return;
   const reviewDraft = {
     open: document.getElementById("pdp-write-review-card")?.classList.contains("open") || false,
@@ -741,19 +696,20 @@ function renderProductPage() {
   // Wait for the first Firestore answer before saying "not found",
   // so a newly added product does not flash an error while it loads.
   if (!selectedProduct && !firestoreProductsLoaded && !firestoreProductsFailed) {
-    container.innerHTML = "";
+    container.innerHTML = "<p>" + escapeHtml(getTranslation("loadingProducts")) + "</p>";
     return;
   }
 
   if (!selectedProduct) {
-    document.title = "Product not found | " + BRAND_INFO.name;
+    document.title = getTranslation(firestoreProductsFailed ? "loadProductsFailed" : "productNotFoundTitle") + " | " + BRAND_INFO.name;
     upsertMeta("name", "robots", "noindex");
     container.removeAttribute("style");
     container.innerHTML = `
       <a href="shop.html" class="detail-nav-back">${icon("arrow-left", 16)} <span>${getTranslation("pdpBack")}</span></a>
-      <div class="empty-products-view"><p>${getTranslation("pdpNotFound")}</p></div>`;
+      <div class="empty-products-view"><p>${getTranslation(firestoreProductsFailed ? "loadProductsFailed" : "pdpNotFound")}</p></div>`;
     return;
   }
+  document.head.querySelector('meta[name="robots"][content="noindex"]')?.remove();
   renderProductDetail(selectedProduct);
 
   if (reviewDraft.productId === selectedProduct.id) {

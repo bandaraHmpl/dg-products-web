@@ -107,3 +107,262 @@
   }
   .shop-section .mobile-filter-select:focus { outline: 2px solid #c9a15a; outline-offset: 1px; }
 }
+
+/* ===== Phase 05 Premium Shop Refinement ===== */
+
+body[data-page="shop"] #shop .shop-top-toolbar {
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid #e2e9e1;
+}
+
+/* Premium filter controls */
+
+body[data-page="shop"] #shop .categories-bar-compact {
+    background: #ffffff;
+    border: 1px solid #dce5dc;
+    border-radius: 12px;
+    padding: 5px;
+    gap: 5px;
+}
+
+body[data-page="shop"] #shop .category-pill-btn {
+    min-height: 42px;
+    padding: 10px 18px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #526359;
+    font-size: .88rem;
+    font-weight: 600;
+    transition: background-color .25s ease,
+                color .25s ease,
+                box-shadow .25s ease;
+}
+
+body[data-page="shop"] #shop .category-pill-btn:hover {
+    background: #edf5ec;
+    color: #10452a;
+}
+
+body[data-page="shop"] #shop .category-pill-btn.active {
+    background: #10452a;
+    color: #ffffff;
+    border-color: #10452a;
+    box-shadow: 0 3px 9px rgba(16,69,42,.14);
+}
+
+body[data-page="shop"] #shop .category-pill-btn .count-tag {
+    background: #edf3eb;
+    color: #10452a;
+    border-radius: 6px;
+    padding: 3px 7px;
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+body[data-page="shop"] #shop .category-pill-btn.active .count-tag {
+    background: rgba(255,255,255,.18);
+    color: #ffffff;
+}
+
+/* Mobile dropdown */
+
+body[data-page="shop"] #shop .mobile-filter-select {
+    min-height: 48px;
+    max-width: 100%;
+    background-color: #10452a;
+    color: #ffffff;
+    border: 1px solid #10452a;
+    border-radius: 9px;
+    font-size: .9rem;
+    font-weight: 600;
+    padding: 10px 14px;
+}
+
+body[data-page="shop"] #shop .mobile-filter-select option {
+    background: #ffffff;
+    color: #10452a;
+}
+
+/* Product counter */
+
+body[data-page="shop"] #shop .shop-active-meta {
+    color: #607064;
+    font-size: .83rem;
+    font-weight: 500;
+    line-height: 1.6;
+}
+
+/* Product card content */
+
+body[data-page="shop"] #shop .products-grid {
+    align-items: stretch;
+}
+
+body[data-page="shop"] #shop .product-card {
+    min-width: 0;
+    height: 100%;
+}
+
+body[data-page="shop"] #shop .card-body {
+    min-width: 0;
+}
+
+body[data-page="shop"] #shop .card-category-tag {
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .045em;
+}
+
+body[data-page="shop"] #shop .card-title {
+    font-size: clamp(1rem, 1.4vw, 1.2rem);
+    line-height: 1.4;
+    margin-top: 8px;
+    margin-bottom: 10px;
+}
+
+body[data-page="shop"] #shop .card-excerpt {
+    line-height: 1.65;
+    margin-bottom: 18px;
+}
+
+body[data-page="shop"] #shop .card-footer-row {
+    margin-top: auto;
+    padding-top: 16px;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-top: 1px solid #e6ece4;
+}
+
+body[data-page="shop"] #shop .card-price-block {
+    min-width: 0;
+}
+
+body[data-page="shop"] #shop .card-price-label {
+    color: #647469;
+    font-size: .68rem;
+    letter-spacing: .05em;
+}
+
+body[data-page="shop"] #shop .card-price-value {
+    color: #10452a;
+    font-size: clamp(1.15rem, 1.8vw, 1.45rem);
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+body[data-page="shop"] #shop .card-action-btn {
+    min-height: 42px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+}
+
+body[data-page="shop"] #shop .card-weight-badge {
+    background: #ffffff;
+    color: #10452a;
+    border: 1px solid #dce5dc;
+    box-shadow: 0 2px 8px rgba(16,69,42,.06);
+}
+
+/* Coming Soon products */
+
+body[data-page="shop"] #shop .coming-soon-badge {
+    background: #faf0d7;
+    color: #80601d;
+    border: 1px solid #dfcc98;
+    box-shadow: none;
+}
+
+body[data-page="shop"] #shop .card-coming-soon-pill {
+    width: 100%;
+    min-height: 42px;
+    background: #faf3df;
+    color: #80601d;
+    border: 1px solid #dfcc98;
+    border-radius: 8px;
+    text-align: center;
+}
+
+body[data-page="shop"] #shop .card-price-block[hidden] {
+    display: none !important;
+}
+
+body[data-page="shop"] #shop .is-coming-soon .card-media-img {
+    filter: none;
+    opacity: 1;
+}
+
+/* Empty catalog */
+
+body[data-page="shop"] #shop .empty-products-view {
+    background: #fafcf9;
+    border: 1px dashed #dce5dc;
+    border-radius: 16px;
+    padding: 48px 20px;
+}
+
+/* Keyboard accessibility */
+
+body[data-page="shop"] #shop .category-pill-btn:focus-visible,
+body[data-page="shop"] #shop .mobile-filter-select:focus-visible {
+    outline: 2px solid #10452a;
+    outline-offset: 3px;
+}
+
+/* Mobile refinement */
+
+@media (max-width: 768px) {
+    body[data-page="shop"] #shop .shop-top-toolbar {
+        gap: 12px;
+        padding-bottom: 16px;
+    }
+
+    body[data-page="shop"] #shop .shop-active-meta {
+        margin-left: 0;
+        font-size: .78rem;
+    }
+
+    body[data-page="shop"] #shop .category-pill-btn {
+        padding: 9px 12px;
+    }
+}
+
+@media (max-width: 600px) {
+    body[data-page="shop"] #shop .card-footer-row {
+        align-items: stretch;
+        gap: 10px;
+        padding-top: 12px;
+    }
+
+    body[data-page="shop"] #shop .card-price-block {
+        flex: 1 1 100%;
+    }
+
+    body[data-page="shop"] #shop .card-action-btn {
+        flex: 1 1 100%;
+        min-height: 44px;
+    }
+
+    body[data-page="shop"] #shop .card-title {
+        font-size: 1.05rem;
+    }
+
+    body[data-page="shop"] #shop .card-price-value {
+        font-size: 1.25rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body[data-page="shop"] #shop .category-pill-btn,
+    body[data-page="shop"] #shop .product-card,
+    body[data-page="shop"] #shop .card-media-img {
+        transition: none !important;
+        transform: none !important;
+    }
+}

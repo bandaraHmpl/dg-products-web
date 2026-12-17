@@ -29,9 +29,9 @@ function canEdit() {
         && !busy;
 }
 
-function status(message, error = false) {
+function status(key, error = false, values = {}) {
     const element = $("about-upload-status");
-    element.textContent = message;
+    setLocalizedMessage(element, key, values);
     element.style.color = error ? "#b42318" : "#0a4023";
 }
 
@@ -68,7 +68,7 @@ function syncControls() {
 
 function markChanged() {
     dirty = true;
-    status("Unsaved changes. Click Save About Us Changes.");
+    status("a_unsaved");
     syncControls();
 }
 
@@ -93,7 +93,7 @@ function createPreview(url, label) {
     image.loading = "lazy";
 
     image.addEventListener("error", () => {
-        preview.textContent = "Image unavailable";
+        preview.textContent = getTranslation("a_noImage");
     }, { once: true });
 
     preview.appendChild(image);
@@ -131,29 +131,29 @@ function renderCards() {
     certList.replaceChildren();
 
     $("about-photo-count").textContent =
-        `${photos.length} photos`;
+        tf("a_photoCount", {n:photos.length});
 
     $("about-cert-count").textContent =
-        `${certificates.length} certificates`;
+        tf("a_certCount", {n:certificates.length});
 
     photos.forEach((url, index) => {
         const card = document.createElement("div");
         card.className = "admin-about-photo-card";
 
         const label = document.createElement("strong");
-        label.textContent = `Photo ${index + 1}`;
+        label.textContent = tf("photoNumber", {n:index+1});
 
         const actions = document.createElement("div");
         actions.className = "admin-about-card-actions";
 
         actions.append(
             createButton(
-                "Replace",
+                getTranslation("a_replace"),
                 "admin-about-primary",
                 () => chooseReplacement("photos", index)
             ),
             createButton(
-                "Remove",
+                getTranslation("a_remove"),
                 "admin-about-remove",
                 () => {
                     if (!canEdit()) return;
@@ -178,14 +178,14 @@ function renderCards() {
         card.className = "admin-about-cert-card";
 
         const label = document.createElement("label");
-        label.textContent = "Certificate Title";
+        label.textContent = getTranslation("a_certTitle");
         label.htmlFor = `about-cert-title-${index}`;
 
         const title = document.createElement("input");
         title.type = "text";
         title.id = label.htmlFor;
         title.className = "admin-about-title-input";
-        title.placeholder = "Enter certificate title";
+        title.placeholder = getTranslation("a_enterCertTitle");
         title.maxLength = 150;
         title.value = item.title;
 
@@ -201,12 +201,12 @@ function renderCards() {
 
         actions.append(
             createButton(
-                "Replace",
+                getTranslation("a_replace"),
                 "admin-about-primary",
                 () => chooseReplacement("certificates", index)
             ),
             createButton(
-                "Remove",
+                getTranslation("a_remove"),
                 "admin-about-remove",
                 () => {
                     if (!canEdit()) return;
@@ -220,7 +220,7 @@ function renderCards() {
         card.append(
             createPreview(
                 item.url,
-                item.title || `Certificate ${index + 1}`
+                localizedCertificateTitle(item.title, index)
             ),
             label,
             title,
@@ -256,8 +256,8 @@ async function processUpload(type, files, replaceIndex = -1) {
         target.length + files.length > MAX_ITEMS) {
 
         status(
-            `Maximum ${MAX_ITEMS} items per section.`,
-            true
+            "a_maxItems",
+            true, {max:MAX_ITEMS}
         );
         return;
     }
@@ -265,7 +265,7 @@ async function processUpload(type, files, replaceIndex = -1) {
     try {
         files.forEach(validateImage);
     } catch (error) {
-        status(error.message, true);
+        status(localizedUploadError(error), true);
         return;
     }
 
@@ -290,7 +290,7 @@ async function processUpload(type, files, replaceIndex = -1) {
                     );
 
                     status(
-                        `Uploading ${i + 1} of ${files.length}...`
+                        "a_uploading", false, {n:i+1,total:files.length}
                     );
                 }
             );
@@ -335,13 +335,13 @@ async function processUpload(type, files, replaceIndex = -1) {
         progress(100);
 
         status(
-            "Upload successful. Edit certificate titles if needed, then save."
+            "a_uploadDone"
         );
 
     } catch (error) {
         if (sameSession(version)) {
             status(
-                error.message || "Upload failed.",
+                localizedUploadError(error),
                 true
             );
         }
@@ -360,7 +360,7 @@ async function saveChanges() {
     if (photos.length > MAX_ITEMS ||
         certificates.length > MAX_ITEMS) {
 
-        status("Too many images.", true);
+        status("a_tooMany", true);
         return;
     }
 
@@ -369,7 +369,7 @@ async function saveChanges() {
         item.title.trim().length > 150
     )) {
         status(
-            "Please enter a title for every certificate.",
+            "a_everyCertTitle",
             true
         );
         return;
@@ -380,7 +380,7 @@ async function saveChanges() {
     busy = true;
     syncControls();
 
-    status("Saving About Us changes...");
+    status("a_savingAbout");
 
     try {
         await saveAboutContent({
@@ -395,12 +395,12 @@ async function saveChanges() {
 
         dirty = false;
 
-        status("About Us changes saved successfully.");
+        status("a_savedAbout");
 
     } catch (error) {
         if (sameSession(version)) {
             status(
-                error.message || "Could not save changes.",
+                "a_saveAboutFailed",
                 true
             );
         }
@@ -452,7 +452,7 @@ export async function openAboutManager(checkAuthorization) {
 
     busy = true;
     syncControls();
-    status("Loading About Us content...");
+    status("a_loadingAbout");
 
     try {
         const content = await getAboutContent();
@@ -470,7 +470,7 @@ export async function openAboutManager(checkAuthorization) {
     } catch (error) {
         if (sameSession(version)) {
             status(
-                "Could not load About Us content. Reopen this tab to retry.",
+                "a_loadAboutFailed",
                 true
             );
         }
@@ -509,3 +509,10 @@ $("about-save-btn").addEventListener(
 );
 
 renderCards();
+let lastAboutLanguage = currentLanguage;
+window.addEventListener("dg:rerender", () => {
+    if (currentLanguage === lastAboutLanguage) return;
+    lastAboutLanguage = currentLanguage;
+    // Draft values are stored on input, so rendering doesn't discard them.
+    renderCards();
+});

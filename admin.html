@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Admin | DG PRODUCTS</title>
+  <title>DG PRODUCTS | Admin Dashboard</title>
   <meta name="description" content="DG PRODUCTS administration dashboard.">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0A4023">
@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/admin-responsive.css">
   <noscript><style>#page-loader, #intro-splash { display: none !important; }</style></noscript>
-  <script defer src="js/data.js"></script>
+  <script defer src="js/data.js?v=20261217-final"></script>
   <script defer src="js/common.js"></script>
   <script defer src="js/admin.js"></script>
 </head>
@@ -31,7 +31,7 @@
     <div class="admin-login-modal">
       <div class="admin-modal-header">
         <h3 id="admin-login-heading" data-i18n="adminUnlockTitle">DG Products Administrator Login</h3>
-        <div class="admin-lang" role="group" aria-label="Language">
+        <div class="admin-lang" role="group" aria-label="Language" data-i18n-aria-label="languageSelector">
           <button type="button" class="lang-opt-btn" data-lang="en">EN</button>
           <button type="button" class="lang-opt-btn" data-lang="si">සිං</button>
           <button type="button" class="lang-opt-btn" data-lang="ta">த</button>
@@ -39,16 +39,16 @@
       </div>
       <div class="admin-modal-body">
         <div class="admin-security-note">
-          <strong>Secure Administrator Login</strong>
-          <p>Sign in using your authorized DG PRODUCTS Firebase administrator account.</p>
+          <strong data-i18n="a_secureLogin">Secure administrator login</strong>
+          <p data-i18n="a_loginHint">Sign in using your authorized DG PRODUCTS administrator account.</p>
         </div>
         <div class="form-group">
-          <label class="form-label" for="admin-email-input">Admin Email</label>
-          <input type="email" id="admin-email-input" class="form-control" placeholder="Enter admin email" autocomplete="username" inputmode="email" required>
+          <label class="form-label" for="admin-email-input" data-i18n="a_email">Admin email</label>
+          <input type="email" id="admin-email-input" class="form-control" placeholder="Enter admin email" data-i18n-placeholder="a_emailPh" autocomplete="username" inputmode="email" required>
         </div>
         <div class="form-group">
-          <label class="form-label" for="admin-password-input">Admin Password</label>
-          <input type="password" id="admin-password-input" class="form-control" placeholder="Enter admin password" autocomplete="current-password" required>
+          <label class="form-label" for="admin-password-input" data-i18n="a_passLabel">Admin Password</label>
+          <input type="password" id="admin-password-input" class="form-control" placeholder="Enter admin password" data-i18n-placeholder="adminPassPlaceholder" autocomplete="current-password" required>
         </div>
         <p id="admin-login-error" role="alert" aria-live="polite" style="display:none;color:#b91c1c;"></p>
         <div class="admin-login-actions">
@@ -72,7 +72,7 @@
           <h3 id="admin-dashboard-heading" data-i18n="adminDashboardTitle">DG Products Catalog Manager</h3>
         </div>
         <div class="dashboard-toolbar">
-          <div class="admin-lang" role="group" aria-label="Language">
+          <div class="admin-lang" role="group" aria-label="Language" data-i18n-aria-label="languageSelector">
             <button type="button" class="lang-opt-btn" data-lang="en">EN</button>
             <button type="button" class="lang-opt-btn" data-lang="si">සිං</button>
             <button type="button" class="lang-opt-btn" data-lang="ta">த</button>
@@ -92,7 +92,7 @@
       <div class="dashboard-body">
         <div id="admin-nav-backdrop" class="admin-nav-backdrop"></div>
         <!-- Sidebar -->
-        <nav class="dashboard-tabs" id="admin-sidebar" aria-label="Admin sections">
+        <nav class="dashboard-tabs" id="admin-sidebar" aria-label="Admin sections" data-i18n-aria-label="a_adminSections">
           <p class="admin-nav-title"><span data-i18n="a_navTitle">Manage your shop</span></p>
           <button type="button" class="dashboard-tab-btn active" data-tab="list">
             <span class="tab-main">
@@ -107,12 +107,12 @@
             </span>
             <span id="admin-pending-review-badge" class="admin-badge-count" style="display:none;">0</span>
           </button>
-          <button type="button" class="dashboard-tab-btn" data-tab="form" id="admin-form-tab-btn" hidden>Add / Edit Product</button>
+          <button type="button" class="dashboard-tab-btn" data-tab="form" id="admin-form-tab-btn" hidden data-i18n="a_addEdit">Add / Edit Product</button>
 
           <button type="button" class="dashboard-tab-btn" data-tab="about">
             <span class="tab-main">
               <i data-icon="image" data-size="20"></i>
-              <span>About Us</span>
+              <span data-i18n="navAbout">About Us</span>
             </span>
           </button>
         </nav>
@@ -131,7 +131,7 @@
             <div class="admin-list-toolbar">
               <div class="admin-search">
                 <i data-icon="search" data-size="18"></i>
-                <input type="search" id="admin-search" class="form-control" placeholder="Search by name, size or category..." data-i18n-placeholder="a_searchPh" aria-label="Search products">
+                <input type="search" id="admin-search" class="form-control" placeholder="Search by name, size or category..." data-i18n-placeholder="a_searchPh" aria-label="Search products" data-i18n-aria-label="a_searchPh">
               </div>
               <span id="admin-result-count" class="admin-result-count"></span>
             </div>
@@ -177,7 +177,7 @@
                 <div class="admin-form-grid">
                   <div class="form-group span-2">
                     <label class="form-label" for="form-prod-name-en"><span data-i18n="a_lName">Product name (English)</span> <span class="req">*</span></label>
-                    <input type="text" id="form-prod-name-en" class="form-control" required placeholder="e.g. Traditional Ceylon Lunu Dehi (250g Jar)" data-i18n-placeholder="a_phName">
+                    <input type="text" id="form-prod-name-en" class="form-control" required placeholder="e.g. Ceylon Cinnamon Powder" data-i18n-placeholder="a_phName">
                   </div>
                   <div class="form-group">
                     <label class="form-label" for="form-prod-price"><span data-i18n="a_lPrice">Price in Rs.</span> <span class="req">*</span></label>
@@ -210,13 +210,12 @@
                 <div class="form-group">
                   <div class="admin-image-upload" id="admin-image-upload">
 
-  <div class="admin-upload-heading">
+  <div class="admin-upload-heading" data-i18n="a_uploadHeading">
     Upload product photos
   </div>
 
-  <p class="form-hint">
-    Choose an image from your phone or computer.
-    JPG, JPEG, PNG or WEBP. Maximum 5 MB.
+  <p class="form-hint" data-i18n="a_uploadHint">
+    Choose images from your phone or computer. JPG, JPEG, PNG or WEBP. Maximum 5 MB per image.
   </p>
 
   <input type="file"
@@ -226,8 +225,8 @@
 
   <button type="button"
           id="form-prod-upload-btn"
-          class="btn-primary">
-    Upload Images
+          class="btn-primary" data-i18n="a_uploadImages">
+    Upload images
   </button>
 
   <div id="form-prod-upload-progress-wrap" hidden>
@@ -249,7 +248,7 @@
 
 </div>
 <label class="form-label" for="form-prod-image"><span data-i18n="a_lImage">Photo name or link</span></label>
-                  <input type="text" id="form-prod-image" class="form-control" placeholder="e.g. dg/chicken-sambal or https://res.cloudinary.com/...">
+                  <input type="text" id="form-prod-image" class="form-control" placeholder="e.g. dg/chicken-sambal or https://res.cloudinary.com/..." data-i18n-placeholder="a_imagePh">
                   <p class="form-hint"><span data-i18n="a_hImage">Paste the image name from Cloudinary, or a full image link. Leave empty to use the default photo.</span></p>
                 </div>
               </section>
@@ -289,6 +288,22 @@
                       <label class="form-label" for="form-prod-desc-ta"><span data-i18n="a_lDescTa">Description (Tamil)</span></label>
                       <textarea id="form-prod-desc-ta" class="form-control" rows="2" placeholder="தமிழ் விளக்கம்..."></textarea>
                     </div>
+                    <div class="form-group">
+                      <label class="form-label" for="form-prod-addinfo-si" data-i18n="a_lAddInfoSi">Ingredients &amp; extra information (Sinhala)</label>
+                      <textarea id="form-prod-addinfo-si" class="form-control" rows="2" data-i18n-placeholder="a_phAddInfo"></textarea>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="form-prod-addinfo-ta" data-i18n="a_lAddInfoTa">Ingredients &amp; extra information (Tamil)</label>
+                      <textarea id="form-prod-addinfo-ta" class="form-control" rows="2" data-i18n-placeholder="a_phAddInfo"></textarea>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="form-prod-tag-si" data-i18n="a_lTagSi">Card label (Sinhala)</label>
+                      <input type="text" id="form-prod-tag-si" class="form-control">
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="form-prod-tag-ta" data-i18n="a_lTagTa">Card label (Tamil)</label>
+                      <input type="text" id="form-prod-tag-ta" class="form-control">
+                    </div>
                     <p class="form-hint span-2"><span data-i18n="a_hLang">If you leave these empty, the English text is shown instead.</span></p>
                   </div>
                 </details>
@@ -319,10 +334,10 @@
                   <div class="form-group span-2">
                     <label class="form-label"><span data-i18n="a_lColours">Colours (main · secondary · light · accent)</span></label>
                     <div class="palette-inputs">
-                      <input type="color" id="form-prod-c1" value="#3F6B2B" aria-label="Main colour">
-                      <input type="color" id="form-prod-c2" value="#6B4423" aria-label="Secondary colour">
-                      <input type="color" id="form-prod-c3" value="#F6EDD2" aria-label="Light colour">
-                      <input type="color" id="form-prod-c4" value="#78B83D" aria-label="Accent colour">
+                      <input type="color" id="form-prod-c1" value="#3F6B2B" aria-label="Main colour" data-i18n-aria-label="a_mainColor">
+                      <input type="color" id="form-prod-c2" value="#6B4423" aria-label="Secondary colour" data-i18n-aria-label="a_secondaryColor">
+                      <input type="color" id="form-prod-c3" value="#F6EDD2" aria-label="Light colour" data-i18n-aria-label="a_lightColor">
+                      <input type="color" id="form-prod-c4" value="#78B83D" aria-label="Accent colour" data-i18n-aria-label="a_accentColor">
                     </div>
                     <p class="form-hint"><span data-i18n="a_hColours">Picking a colour style fills these in for you.</span></p>
                   </div>
@@ -363,9 +378,9 @@
           <div id="admin-tab-about-content" style="display:none;">
             <div class="admin-page-head">
               <div>
-                <h4 class="admin-page-title">About Us Management</h4>
-                <p class="admin-page-sub">
-                  Manage business photos and certificates.
+                <h4 class="admin-page-title" data-i18n="a_aboutManage">About Us Management</h4>
+                <p class="admin-page-sub" data-i18n="a_aboutSub">
+                  Manage gallery photos, certificates and reports.
                 </p>
               </div>
             </div>
@@ -376,12 +391,12 @@
   <section class="admin-about-section">
 
     <div class="admin-about-heading">
-      <h4>Business Photos</h4>
+      <h4 data-i18n="a_galleryPhotos">Gallery photos</h4>
       <span id="about-photo-count">0 photos</span>
     </div>
 
-    <p class="admin-about-hint">
-      Upload and manage your business photos.
+    <p class="admin-about-hint" data-i18n="a_galleryHint">
+      Upload business photos or accurately labelled illustrative images.
     </p>
 
     <div id="about-photo-list"
@@ -389,8 +404,8 @@
 
     <div class="admin-about-upload">
 
-      <label for="about-photo-files">
-        Select Business Photos
+      <label for="about-photo-files" data-i18n="a_selectPhotos">
+        Select gallery photos
       </label>
 
       <input type="file"
@@ -398,16 +413,15 @@
              accept="image/jpeg,image/png,image/webp"
              multiple>
 
-      <small>
-        Select multiple images.
-        JPG, PNG or WEBP. Maximum 5 MB per image.
+      <small data-i18n="a_uploadHint">
+        Choose images from your phone or computer. JPG, JPEG, PNG or WEBP. Maximum 5 MB per image.
       </small>
 
       <button type="button"
               id="about-upload-photos"
               class="admin-about-primary"
-              disabled>
-        Add Business Photos
+              disabled data-i18n="a_addPhotos">
+        Add gallery photos
       </button>
 
     </div>
@@ -417,13 +431,12 @@
   <section class="admin-about-section">
 
     <div class="admin-about-heading">
-      <h4>Business Certificates</h4>
+      <h4 data-i18n="a_certificates">Certificates & Reports</h4>
       <span id="about-cert-count">0 certificates</span>
     </div>
 
-    <p class="admin-about-hint">
-      Upload genuine certificates suitable for public viewing.
-      Each certificate can have its own title.
+    <p class="admin-about-hint" data-i18n="a_certHint">
+      Upload genuine certificates and reports suitable for public viewing. Give each document a title.
     </p>
 
     <div id="about-cert-list"
@@ -431,8 +444,8 @@
 
     <div class="admin-about-upload">
 
-      <label for="about-cert-files">
-        Select Business Certificates
+      <label for="about-cert-files" data-i18n="a_selectCerts">
+        Select certificates and reports
       </label>
 
       <input type="file"
@@ -440,17 +453,15 @@
              accept="image/jpeg,image/png,image/webp"
              multiple>
 
-      <small>
-        Select multiple certificate images.
-        JPG, PNG or WEBP. Maximum 5 MB per image.
-        Remove private information before uploading.
+      <small data-i18n="a_certUploadHint">
+        JPG, PNG or WEBP. Maximum 5 MB per image. Remove private information before uploading.
       </small>
 
       <button type="button"
               id="about-upload-certs"
               class="admin-about-primary"
-              disabled>
-        Add Certificates
+              disabled data-i18n="a_addCerts">
+        Add certificates
       </button>
 
     </div>
@@ -479,11 +490,11 @@
     <button type="button"
             id="about-save-btn"
             class="admin-about-primary admin-about-save"
-            disabled>
+            disabled data-i18n="a_saveAbout">
       Save About Us Changes
     </button>
 
-    <small>
+    <small data-i18n="a_saveAboutHint">
       Save changes to update the public About Us page.
     </small>
 
@@ -504,7 +515,7 @@
                   <span data-i18n="a_revSub">Approve a review to show it on the product page, or reject it to keep it hidden. New reviews wait here for you.</span>
                 </p>
               </div>
-              <select id="admin-review-filter-select" class="mobile-filter-select" aria-label="Filter reviews"></select>
+              <select id="admin-review-filter-select" class="mobile-filter-select" aria-label="Filter reviews" data-i18n-aria-label="a_filterReviews"></select>
               <div class="admin-review-filters" role="group">
                 <button type="button" class="review-filter-btn active" data-filter="all"><span data-i18n="a_fAll">All</span> (<span id="count-all-reviews">0</span>)</button>
                 <button type="button" class="review-filter-btn" data-filter="pending"><span data-i18n="a_fPending">Pending</span> (<span id="count-pending-reviews">0</span>)</button>

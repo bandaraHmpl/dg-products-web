@@ -115,7 +115,7 @@ function paletteStyle(p) {
 }
 function getCategoryName(cat) {
   const map = { traditional: "catTraditional", spiced: "catSpiced", special: "catSpecial", sambal: "catSambal", tea: "catTea", spice: "catSpice" };
-  return getTranslation(map[cat] || "catTraditional");
+  return getTranslation(map[cat] || "categoryOther");
 }
 
 /* ===== FIRESTORE LIVE REVIEWS SYNC ===== */
@@ -225,49 +225,37 @@ let currentCurrency = localStorage.getItem("dg_active_currency") || "LKR";
 if (typeof TRANSLATIONS !== "undefined" && !TRANSLATIONS[currentLanguage]) currentLanguage = "en";
 if (currentCurrency !== "LKR" && currentCurrency !== "USD") currentCurrency = "LKR";
 
-const PRODUCTS_VERSION = 3;
-/* What can be ordered today: only the Lunu Dehi range (traditional, spiced, special packs).
-   Sambals, tea and spices show as "not available" until the admin ticks "Available to order". */
-const AVAILABLE_CATEGORIES = ["traditional", "spiced", "special"];
-/* The 5 "Main products" shown on the shop tab (admin can change this per product) */
-const MAIN_PRODUCT_IDS = ["dg-001", "dg-004", "dg-003", "dg-006", "dg-002"];
-
-function isProductAvailable(p) { return !!p.available; }
-
+// Firestore is the catalogue authority. Never inject old demo products.
+function isProductAvailable(p) { return p?.available === true; }
 function normalizeProduct(p) {
   p.palette = p.palette || "lime";
-  if (p.available === undefined) p.available = AVAILABLE_CATEGORIES.includes(p.category);
-  if (p.main === undefined) p.main = MAIN_PRODUCT_IDS.includes(p.id);
-  if (!p.tag) p.tag = (PRODUCT_PALETTES[p.palette] || PRODUCT_PALETTES.lime).tag;
-  if (p.featured === undefined) p.featured = (p.id === "dg-001");
-  return p;
-}
+  p.available = p.available === true;
+  p.main = p.main === true;
 
-function getStoredProducts() {
-  try {
-    const raw = localStorage.getItem("dg_products_inventory");
-    if (raw) {
-      let parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        // one-time migration: add any new default products that are missing
-        if (parseInt(localStorage.getItem("dg_products_version") || "0", 10) < PRODUCTS_VERSION) {
-          DEFAULT_PRODUCTS.forEach(d => { if (!parsed.some(p => p.id === d.id)) parsed.push(d); });
-          localStorage.setItem("dg_products_version", String(PRODUCTS_VERSION));
-          localStorage.setItem("dg_products_inventory", JSON.stringify(parsed));
-        }
-        return parsed.map(normalizeProduct);
+  // Correct the exact copied or incomplete translations found in the audited
+  // catalogue. Only the known original values are replaced; subsequent edits
+  // from the catalogue manager remain authoritative.
+  if (p.id === "dg-1797400236227" && p.name?.en === "Traditional Ceylon Lime Pickle") {
+    p.name = { ...p.name };
+    if (p.name.si === "සාම්ප්‍රදායික ලුණු දෙහි") p.name.si = "සාම්ප්‍රදායික ශ්‍රී ලාංකික ලුණු දෙහි";
+    if (p.name.ta === "பாரம்பரிய எலுமிச்சை ஊறுகாய்") p.name.ta = "பாரம்பரிய இலங்கை எலுமிச்சை ஊறுகாய்";
+    if (p.additionalInfo?.en === "Lime, Salt, Sugar, Chilli Flakes.") {
+      p.additionalInfo = { ...p.additionalInfo };
+      if (!p.additionalInfo.si || p.additionalInfo.si === p.additionalInfo.en) {
+        p.additionalInfo.si = "දෙහි, ලුණු, සීනි, කෑලි මිරිස්.";
+      }
+      if (!p.additionalInfo.ta || p.additionalInfo.ta === p.additionalInfo.en) {
+        p.additionalInfo.ta = "எலுமிச்சை, உப்பு, சீனி, மிளகாய்த் துகள்கள்.";
       }
     }
-  } catch (err) {
-    console.warn("Failed reading localStorage products:", err);
   }
-  localStorage.setItem("dg_products_version", String(PRODUCTS_VERSION));
-  localStorage.setItem("dg_products_inventory", JSON.stringify(DEFAULT_PRODUCTS));
-  return DEFAULT_PRODUCTS.map(normalizeProduct);
+  if (p.id === "dg-1797400837258" && p.name?.en === "Spicy Chicken Sambal") {
+    p.name = { ...p.name };
+    if (p.name.si === "කුකුල් මස් සම්බෝල") p.name.si = "සැර කුකුල් මස් සම්බෝල";
+  }
+  return p;
 }
-
-let productsInventory = getStoredProducts();
-
+let productsInventory = [];
 
 /* ===== FIRESTORE LIVE PRODUCTS SYNC ===== */
 
@@ -312,12 +300,7 @@ async function startPublicProductsLiveSync() {
         productsInventory = updatedProducts;
         firestoreProductsLoaded = true;
 
-        // Keep the existing local cache synchronized.
-        try {
-          saveProductsInventory();
-        } catch (storageError) {
-          console.warn("Unable to update local products cache:", storageError);
-        }
+        firestoreProductsFailed = false;
 
         // Refresh the selected product on product.html.
         if (DG.page() === "product") {
@@ -335,23 +318,22 @@ async function startPublicProductsLiveSync() {
       },
 
       (error) => {
-        // Keep the last loaded products; never overwrite Firestore from localStorage.
+        // Keep only the last confirmed Firestore catalogue.
         console.error("DG PRODUCTS: Firestore live sync error:", error);
         firestoreProductsFailed = true;
         window.dispatchEvent(new CustomEvent("dg:rerender"));
       }
     );
   } catch (error) {
+    firestoreProductsFailed = true;
     console.error("DG PRODUCTS: Unable to start products listener:", error);
+    window.dispatchEvent(new CustomEvent("dg:rerender"));
   } finally {
     firestoreProductsStarting = false;
   }
 }
 
 
-function saveProductsInventory() {
-  localStorage.setItem("dg_products_inventory", JSON.stringify(productsInventory));
-}
 
 function formatPrice(priceInLkr) {
   if (currentCurrency === "USD") {
@@ -368,6 +350,62 @@ function getTranslation(key, fallback = "") {
   return langDict[key] || TRANSLATIONS.en[key] || fallback;
 }
 
+function tf(key, values = {}) {
+  return getTranslation(key).replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+}
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function localizedField(field) {
+  if (typeof field === "string") return field;
+  return field?.[currentLanguage] || field?.en || "";
+}
+function localizedProductTag(product) {
+  const tag = String(product.tag || "").trim();
+  if (!tag) return "";
+  if (tag.toLowerCase() === "coming soon") return isProductComingSoon(product) ? comingSoonText() : "";
+  if (product.tagTranslations?.[currentLanguage] && currentLanguage !== "en") return product.tagTranslations[currentLanguage];
+  const keys = {
+    "traditional": "tagTraditional", "ceylon cinnamon": "tagCinnamon",
+    "natural & traditional": "tagNaturalTraditional", "rich & spicy": "tagRichSpicy",
+    "traditional & rich": "tagTraditionalRich", "premium & elegant": "tagPremiumElegant",
+    "natural & premium": "tagNaturalPremium"
+  };
+  return keys[tag.toLowerCase()] ? getTranslation(keys[tag.toLowerCase()]) : tag;
+}
+function localizedCertificateTitle(title, index) {
+  const raw = String(title || "").trim();
+  const normalized = raw.toLowerCase().replace(/[–—]/g, "-").replace(/\s+/g, " ");
+  const keys = {
+    "business registration certificate": "certRegTitle",
+    "business registration": "certRegTitle",
+    "idb digital marketing workshop certificate": "certWorkshop",
+    "lime pickle laboratory test report - page 3 of 3": "certLabReport"
+  };
+  return keys[normalized] ? getTranslation(keys[normalized]) : raw || tf("certificateNumber", {n:index+1});
+}
+function localizedUploadError(error) {
+  const keys = {
+    "Please select an image.": "a_selectImages",
+    "Only JPG, JPEG, PNG and WEBP images are allowed.": "a_fileType",
+    "The selected image is empty.": "a_fileEmpty",
+    "Image size must not exceed 5 MB.": "a_fileSize",
+    "Network error. Please try again.": "a_networkError",
+    "Upload timed out. Please try again.": "a_uploadTimeout",
+    "Upload cancelled.": "a_uploadCancelled"
+  };
+  return keys[error?.message] || "a_uploadFailed";
+}
+function setLocalizedMessage(element, key, values = {}) {
+  if (!element) return;
+  element._dgMessage = key ? {key, values} : null;
+  element.textContent = key ? tf(key, values) : "";
+}
+function localizeReviewDate(review) {
+  const date = review.createdAt?.toDate?.() || (review.date ? new Date(review.date) : null);
+  if (!date || isNaN(date.getTime())) return review.date || "";
+  return new Intl.DateTimeFormat({en:"en-LK",si:"si-LK",ta:"ta-LK"}[currentLanguage], {dateStyle:"medium"}).format(date);
+}
 /* ---------- Tiny helper object for page scripts ---------- */
 const DG = {
   _queue: [],
@@ -389,6 +427,20 @@ function applyTranslations() {
     const val = getTranslation(el.getAttribute("data-i18n-placeholder"));
     if (val) el.setAttribute("placeholder", val);
   });
+  ["aria-label", "title", "alt"].forEach(attr => {
+    document.querySelectorAll("[data-i18n-" + attr + "]").forEach(el => {
+      const val = getTranslation(el.getAttribute("data-i18n-" + attr));
+      if (val) el.setAttribute(attr, val);
+    });
+  });
+  ["admin-login-error", "form-prod-upload-status", "about-upload-status"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el?._dgMessage) el.textContent = tf(el._dgMessage.key, el._dgMessage.values);
+  });
+  const contactWa = document.getElementById("contact-whatsapp-link");
+  if (contactWa) contactWa.href = "https://wa.me/" + WHATSAPP_PHONE_NUMBER + "?text=" + encodeURIComponent(getTranslation("contactWaMessage"));
+  const menu = document.getElementById("mobile-menu-btn");
+  if (menu) menu.setAttribute("aria-label", getTranslation(menu.getAttribute("aria-expanded") === "true" ? "a_menuClose" : "a_menuOpen"));
   document.querySelectorAll(".lang-opt-btn").forEach(btn => {
     btn.classList.toggle("active", btn.getAttribute("data-lang") === currentLanguage);
   });
@@ -444,12 +496,12 @@ const NAV_ITEMS = [
 
 function selectorPills() {
   return `
-    <div class="selector-pill" role="group" aria-label="Language Selector">
+    <div class="selector-pill" role="group" aria-label="Language Selector" data-i18n-aria-label="languageSelector">
       <button class="selector-option lang-opt-btn" data-lang="si" title="සිංහල">සිංහල</button>
       <button class="selector-option lang-opt-btn" data-lang="en" title="English">EN</button>
       <button class="selector-option lang-opt-btn" data-lang="ta" title="தமிழ்">தமிழ்</button>
     </div>
-    <div class="selector-pill" role="group" aria-label="Currency Selector">
+    <div class="selector-pill" role="group" aria-label="Currency Selector" data-i18n-aria-label="currencySelector">
       <button class="selector-option curr-opt-btn" data-curr="LKR" title="Sri Lankan Rupee">LKR</button>
       <button class="selector-option curr-opt-btn" data-curr="USD" title="US Dollar">USD</button>
     </div>`;
@@ -466,17 +518,17 @@ function headerHtml() {
           <div class="brand-text-block"><span class="brand-name">DG PRODUCTS</span></div>
         </a>
 
-        <nav class="main-nav" aria-label="Primary Site Navigation">${links("nav-link")}</nav>
+        <nav class="main-nav" aria-label="Primary Site Navigation" data-i18n-aria-label="primaryNavigation">${links("nav-link")}</nav>
 
         <div class="header-actions">
           ${selectorPills()}
-          <button id="mobile-menu-btn" class="action-btn mobile-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-nav-drawer" title="Menu">
+          <button id="mobile-menu-btn" class="action-btn mobile-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-nav-drawer" title="Menu" data-i18n-title="menuLabel">
             <i data-icon="menu" data-size="20"></i>
           </button>
         </div>
       </div>
 
-      <nav id="mobile-nav-drawer" class="mobile-nav-drawer" aria-label="Mobile Navigation">
+      <nav id="mobile-nav-drawer" class="mobile-nav-drawer" aria-label="Mobile Navigation" data-i18n-aria-label="mobileNavigation">
         <div class="container">
           ${links("mobile-nav-link")}
         </div>
@@ -488,17 +540,17 @@ function headerHtml() {
 /* Phone-only side dock: language + currency tucked on the right edge */
 function sideDockHtml(withCurrency = true) {
   return `
-    <aside id="side-dock" class="side-dock" aria-label="Language and currency">
-      <button type="button" id="side-dock-handle" class="side-dock-handle" aria-expanded="false" aria-controls="side-dock-panel" aria-label="Language and currency">
+    <aside id="side-dock" class="side-dock" aria-label="Language and currency" data-i18n-aria-label="languageCurrency">
+      <button type="button" id="side-dock-handle" class="side-dock-handle" aria-expanded="false" aria-controls="side-dock-panel" aria-label="Language and currency" data-i18n-aria-label="languageCurrency">
         ${icon("globe", 22)}
       </button>
       <div id="side-dock-panel" class="side-dock-panel">
-        <div class="side-dock-group" role="group" aria-label="Language">
+        <div class="side-dock-group" role="group" aria-label="Language" data-i18n-aria-label="languageSelector">
           <button type="button" class="side-dock-opt lang-opt-btn" data-lang="si">සිංහල</button>
           <button type="button" class="side-dock-opt lang-opt-btn" data-lang="en">EN</button>
           <button type="button" class="side-dock-opt lang-opt-btn" data-lang="ta">தமிழ்</button>
         </div>
-        ${withCurrency ? `<div class="side-dock-group" role="group" aria-label="Currency">
+        ${withCurrency ? `<div class="side-dock-group" role="group" aria-label="Currency" data-i18n-aria-label="currencySelector">
           <button type="button" class="side-dock-opt curr-opt-btn" data-curr="LKR">LKR</button>
           <button type="button" class="side-dock-opt curr-opt-btn" data-curr="USD">USD</button>
         </div>` : ""}
@@ -526,7 +578,7 @@ function footerHtml() {
               <img data-cld="logoPng" data-w="900" alt="DG Products Shield Logo" class="brand-logo-img" />
               <div class="brand-text-block"><span class="brand-name">DG PRODUCTS</span></div>
             </a>
-            <p class="footer-desc" data-i18n="footerAboutText">Premium artisanal Ceylon Lunu Dehi and lime preserves from Mahiyanganaya.</p>
+            <p class="footer-desc" data-i18n="footerAboutText">DG PRODUCTS. Authentic Sri Lankan flavours from Mahiyanganaya, crafted with care and inspired by tradition.</p>
           </div>
           <div>
             <h4 class="footer-heading" data-i18n="footerLinksTitle">Quick Links</h4>
@@ -537,10 +589,10 @@ function footerHtml() {
             <p class="footer-desc" data-i18n="footerHoursText">Monday to Sunday: 8:00 AM - 8:00 PM. Islandwide courier delivery available.</p>
           </div>
           <div>
-            <h4 class="footer-heading">WhatsApp Order Hotline</h4>
-            <p class="footer-desc">Direct orders & questions:</p>
-            <p style="font-size:1.1rem; font-weight:700; color:#52b788;" class="tabular">${BRAND_INFO.phoneDisplay}</p>
-            <p style="font-size:0.8rem; color:rgba(255,255,255,0.5); margin-top:4px;">Reg. No: ${BRAND_INFO.regNo}</p>
+            <h4 class="footer-heading" data-i18n="footerHotline">WhatsApp Order Hotline</h4>
+            <p class="footer-desc" data-i18n="footerQueries">Direct orders & questions:</p>
+            <p style="font-size:1.1rem; font-weight:700; color:#b8e0a0;" class="tabular">${BRAND_INFO.phoneDisplay}</p>
+            <p style="font-size:0.8rem; color:rgba(255,255,255,0.78); margin-top:4px;"><span data-i18n="registrationLabel">Reg. No:</span> ${BRAND_INFO.regNo}</p>
           </div>
         </div>
         <div class="footer-bottom-bar">
@@ -571,6 +623,7 @@ function closeMobileMenu() {
   if (drawer) drawer.classList.remove("open");
   if (btn) {
     btn.setAttribute("aria-expanded", "false");
+    btn.setAttribute("aria-label", getTranslation("a_menuOpen"));
     btn.innerHTML = icon("menu", 20);
   }
 }
@@ -581,6 +634,7 @@ function toggleMobileMenu() {
   if (!drawer || !btn) return;
   const open = drawer.classList.toggle("open");
   btn.setAttribute("aria-expanded", String(open));
+  btn.setAttribute("aria-label", getTranslation(open ? "a_menuClose" : "a_menuOpen"));
   btn.innerHTML = icon(open ? "x" : "menu", 20);
 }
 
@@ -746,3 +800,25 @@ window.addEventListener("storage", (e) => {
     applyTranslations();
   }
 });
+/* ===== PRODUCT COMING SOON STATUS ===== */
+
+function isProductComingSoon(product) {
+    return !isProductAvailable(product) &&
+        String(product.tag || "").trim().toLowerCase() === "coming soon";
+}
+
+function comingSoonText() {
+    return ({
+        en: "Coming Soon",
+        si: "ළඟදීම",
+        ta: "விரைவில்"
+    })[currentLanguage] || "Coming Soon";
+}
+
+function comingSoonDescription() {
+    return ({
+        en: "This product is not on sale yet. Explore our available products in the meantime.",
+        si: "මෙම නිෂ්පාදනය තවම අලෙවියට නිකුත් කර නැත. දැනට ලබාගත හැකි නිෂ්පාදන බලන්න.",
+        ta: "இந்த தயாரிப்பு இன்னும் விற்பனைக்கு வரவில்லை. தற்போது கிடைக்கும் தயாரிப்புகளைப் பாருங்கள்."
+    })[currentLanguage] || "This product is not on sale yet.";
+}

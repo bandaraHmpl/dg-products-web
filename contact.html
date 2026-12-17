@@ -3,20 +3,35 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Contact &amp; Order | DG PRODUCTS</title>
-    <meta name="description" content="Order DG PRODUCTS directly on WhatsApp: 075 226 4199. Islandwide delivery from Mahiyanganaya, Sri Lanka." />
-    <meta property="og:title" content="Contact &amp; Order | DG PRODUCTS" />
-    <meta property="og:description" content="Order DG PRODUCTS directly on WhatsApp: 075 226 4199. Islandwide delivery from Mahiyanganaya, Sri Lanka." />
-    <!-- og:image: paste your full Cloudinary logo URL here -->
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
+
+
+
+
+
+
+
     <link rel="icon" type="image/png" href="data:," />
     <meta name="theme-color" content="#0A4023" />
     <link rel="stylesheet" href="css/styles.css" />
     <noscript><style>#page-loader, #intro-splash { display: none !important; }</style></noscript>
-    <script defer src="js/data.js"></script>
+    <script defer src="js/data.js?v=20261217-final"></script>
     <script defer src="js/common.js"></script>
-  </head>
+
+    <title>Contact &amp; Orders | DG PRODUCTS</title>
+    <meta name="description" content="Contact DG PRODUCTS in Mahiyanganaya for product inquiries, prices, availability, orders and delivery information." />
+    <meta property="og:title" content="Contact &amp; Orders | DG PRODUCTS" />
+    <meta property="og:description" content="Contact DG PRODUCTS in Mahiyanganaya for product inquiries, prices, availability, orders and delivery information." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DG PRODUCTS" />
+    <meta property="og:image" content="https://dg-products.web.app/images/logo.png" />
+    <meta property="og:image:alt" content="DG PRODUCTS logo" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Contact &amp; Orders | DG PRODUCTS" />
+    <meta name="twitter:description" content="Contact DG PRODUCTS in Mahiyanganaya for product inquiries, prices, availability, orders and delivery information." />
+    <meta name="twitter:image" content="https://dg-products.web.app/images/logo.png" />
+    <link rel="canonical" href="https://dg-products.web.app/contact.html" />
+    <meta property="og:url" content="https://dg-products.web.app/contact.html" />
+</head>
   <body data-page="contact">
     <div id="page-loader" aria-hidden="true">
       <div class="pl-logo">
@@ -31,7 +46,24 @@
     <main>
 <section id="contact" class="contact-section">
         <div class="container">
-          <div class="contact-grid">
+          <div class="contact-product-stage" id="contact-product-stage"
+     aria-label="DG Products collection" data-i18n-aria-label="collectionLabel">
+
+    <div class="contact-product-glow"></div>
+
+    <img class="contact-center-logo"
+         src="images/logo.png"
+         alt="DG Products">
+
+    <div id="contact-orbit-products"></div>
+
+    <button type="button" id="contact-orbit-toggle"
+            aria-label="Pause product animation" data-i18n-aria-label="pauseAnimation">
+        Pause
+    </button>
+
+</div>
+<div class="contact-grid">
             <div>
               <span class="section-label" data-i18n="contactKicker">Get In Touch</span>
               <h1 class="section-heading" data-i18n="contactTitle">Order Directly from the Producers</h1>
@@ -41,7 +73,7 @@
 
               <div style="margin-top: 24px;">
                 <a
-                  href="https://wa.me/94752264199?text=Hello%20DG%20Products!%20I%20would%20like%20to%20inquire%20about%20ordering%20Lunu%20Dehi"
+                  id="contact-whatsapp-link" href="https://wa.me/94752264199?text=Hello%20DG%20PRODUCTS!%20I%20would%20like%20to%20know%20more%20about%20your%20products%2C%20prices%2C%20availability%20and%20delivery%20options.%20Thank%20you!"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="btn-primary"
@@ -49,7 +81,7 @@
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2zm.01 18.06c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.04 8.04 0 0 1-1.24-4.29c0-4.47 3.64-8.11 8.12-8.11 2.17 0 4.2 1.03 5.73 2.57a8.077 8.077 0 0 1 2.39 5.74c-.01 4.47-3.65 8.1-8.11 8.1zm4.44-6.07c-.24-.12-1.44-.71-1.66-.79-.23-.08-.39-.12-.56.12-.17.24-.64.79-.79.95-.14.16-.29.18-.53.06-.24-.12-1.02-.38-1.95-1.21-.72-.64-1.2-1.43-1.34-1.68-.14-.24-.02-.37.1-.49.11-.11.24-.29.37-.43.12-.15.16-.24.24-.4.08-.16.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.47c-.16 0-.43.06-.66.31-.23.24-.88.86-.88 2.1s.9 2.43 1.02 2.6c.12.16 1.77 2.7 4.28 3.79.6.26 1.07.41 1.44.53.6.19 1.15.16 1.58.1.49-.07 1.44-.59 1.64-1.16.2-.57.2-1.06.14-1.16-.06-.1-.22-.16-.46-.28z"/>
                   </svg>
-                  Chat with Us on WhatsApp
+                  <span data-i18n="contactWhatsappButton">Chat with Us on WhatsApp</span>
                 </a>
               </div>
             </div>
@@ -60,7 +92,7 @@
                 <div>
                   <div class="contact-info-title" data-i18n="contactPhoneLabel">Direct Phone & WhatsApp</div>
                   <div class="contact-info-text tabular"><a href="tel:+94752264199" class="contact-link">075 226 4199</a> / <a href="tel:+94752264199" class="contact-link">+94 75 226 4199</a></div>
-                  <div class="contact-info-sub">Available daily from 8:00 AM - 8:00 PM</div>
+                  <div class="contact-info-sub" data-i18n="contactDaily">Available daily from 8:00 AM – 8:00 PM</div>
                 </div>
               </div>
 
@@ -69,7 +101,7 @@
                 <div>
                   <div class="contact-info-title" data-i18n="contactEmailLabel">Email Inquiries</div>
                   <div class="contact-info-text"><a href="mailto:dgproducts.dg@gmail.com" class="contact-link">dgproducts.dg@gmail.com</a></div>
-                  <div class="contact-info-sub">Fast reply within 24 hours</div>
+                  <div class="contact-info-sub" data-i18n="contactReply">Email us for inquiries</div>
                 </div>
               </div>
 
@@ -77,8 +109,8 @@
                 <div class="contact-icon"><i data-icon="map-pin" data-size="22"></i></div>
                 <div>
                   <div class="contact-info-title" data-i18n="contactAddressLabel">Production Facility</div>
-                  <div class="contact-info-text"><a href="https://www.google.com/maps/search/?api=1&query=Galbokka+Hewanwatta+Mahiyanganaya+Sri+Lanka" target="_blank" rel="noopener noreferrer" class="contact-link">Galbokka, Hewanwatta, Mahiyanganaya</a></div>
-                  <div class="contact-info-sub">Sri Lanka &bull; Reg. No: U/1/6/රෙදි/727</div>
+                  <div class="contact-info-text"><a href="https://www.google.com/maps/search/?api=1&query=Galbokka+Hewanwatta+Mahiyanganaya+Sri+Lanka" target="_blank" rel="noopener noreferrer" class="contact-link" data-i18n="contactTown">Galbokka, Hewanwatta, Mahiyanganaya</a></div>
+                  <div class="contact-info-sub"><span data-i18n="countryName">Sri Lanka</span> &bull; <span data-i18n="registrationLabel">Reg. No:</span> U/1/6/රෙදි/727</div>
                 </div>
               </div>
             </div>
@@ -90,5 +122,6 @@
     <div id="site-footer"></div>
 
     <div id="app-toast-notification" class="app-toast"></div>
-  </body>
+  <script type="module" src="js/contact-carousel.js"></script>
+</body>
 </html>

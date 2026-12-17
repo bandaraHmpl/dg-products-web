@@ -85,31 +85,37 @@ function createAboutImage(url, alt, width) {
 }
 
 function renderBusinessPhotos() {
-    const gallery = document.getElementById(
-        "about-photo-gallery"
-    );
+    const gallery = document.getElementById("about-photo-gallery");
+    const heritage = document.getElementById("about-heritage-gallery");
+    const section = document.getElementById("about-heritage-section");
 
-    if (!gallery) return;
+    if (!gallery || !heritage || !section) return;
 
     gallery.replaceChildren();
+    heritage.replaceChildren();
 
     const photos = aboutPublicContent.photos;
 
-    gallery.hidden = photos.length === 0;
+    function updateVisibility() {
+        gallery.hidden = gallery.children.length === 0;
+        section.hidden = heritage.children.length === 0;
 
-    gallery.closest(".about-grid")?.classList.toggle(
-        "about-no-photos",
-        photos.length === 0
-    );
+        gallery.dataset.count = gallery.children.length;
+
+        gallery.closest(".about-grid")?.classList.toggle(
+            "about-no-photos",
+            gallery.hidden
+        );
+    }
 
     photos.forEach((url, index) => {
-        const button = document.createElement("button");
+        const target = index < 3 ? gallery : heritage;
 
+        const button = document.createElement("button");
         button.type = "button";
         button.className = "about-gallery-item";
 
-        const alt = `DG PRODUCTS - Business Photo ${index + 1}`;
-
+        const alt = tf("galleryPhoto", {n:index+1});
         button.setAttribute("aria-label", alt);
 
         const image = createAboutImage(
@@ -120,14 +126,7 @@ function renderBusinessPhotos() {
 
         image.addEventListener("error", () => {
             button.remove();
-
-            if (!gallery.children.length) {
-                gallery.hidden = true;
-
-                gallery.closest(".about-grid")?.classList.add(
-                    "about-no-photos"
-                );
-            }
+            updateVisibility();
         }, { once: true });
 
         button.appendChild(image);
@@ -136,8 +135,10 @@ function renderBusinessPhotos() {
             openAboutLightbox(url, alt, button);
         });
 
-        gallery.appendChild(button);
+        target.appendChild(button);
     });
+
+    updateVisibility();
 }
 
 function renderPublicCertificates() {
@@ -156,7 +157,7 @@ function renderPublicCertificates() {
     section.hidden = certificates.length === 0;
 
     certificates.forEach((item, index) => {
-        const title = item.title || `Certificate ${index + 1}`;
+        const title = localizedCertificateTitle(item.title, index);
 
         const card = document.createElement("figure");
 
@@ -247,4 +248,12 @@ DG.ready(() => {
     renderPublicAboutContent();
 
     initializePublicAbout();
+    let lastLanguage = currentLanguage;
+    window.addEventListener("dg:rerender", () => {
+        if (lastLanguage !== currentLanguage) {
+            lastLanguage = currentLanguage;
+            if (activeAboutLightbox?.open) activeAboutLightbox.close();
+            renderPublicAboutContent();
+        }
+    });
 });

@@ -117,7 +117,7 @@ async function startAdminProductsListener() {
         "Firestore product loading failed:",
         error
       );
-      showToast("Could not load products from Firestore.");
+      showToast(AT("loadProductsFailed"));
     }
   );
 }
@@ -153,12 +153,12 @@ function adminAuthorizedNow() {
   );
 }
 
-function showAdminLoginError(message = "") {
+function showAdminLoginError(key = "") {
   const box = $("admin-login-error");
   if (!box) return;
 
-  box.textContent = message;
-  box.style.display = message ? "block" : "none";
+  setLocalizedMessage(box, key);
+  box.style.display = key ? "block" : "none";
 }
 
 function setAdminLoginBusy(busy) {
@@ -230,7 +230,7 @@ async function initializeAdminFirebase() {
 
       if (user) {
         showAdminLoginError(
-          "Access denied. This account is not an authorized administrator."
+          "a_denied"
         );
 
         try {
@@ -253,7 +253,7 @@ async function initializeAdminFirebase() {
       showAdminLoginPrompt();
 
       showAdminLoginError(
-        "Could not verify your session. Please refresh the page."
+        "a_sessionFailed"
       );
     });
   } catch (error) {
@@ -265,7 +265,7 @@ async function initializeAdminFirebase() {
     showAdminLoginPrompt();
 
     showAdminLoginError(
-      "Firebase connection failed. Check your connection and configuration."
+      "a_connectionFailed"
     );
   }
 }
@@ -283,14 +283,14 @@ async function loginAdminWithFirebase() {
 
   if (!email || !password) {
     showAdminLoginError(
-      "Please enter your email and password."
+      "a_enterCredentials"
     );
     return;
   }
 
   if (!firebaseAuth || !firebaseSignIn || !adminAuthReady) {
     showAdminLoginError(
-      "Firebase is not ready. Please wait and try again."
+      "a_authWait"
     );
     return;
   }
@@ -310,7 +310,7 @@ async function loginAdminWithFirebase() {
       await firebaseSignOut(firebaseAuth);
 
       showAdminLoginError(
-        "Access denied. You are not an administrator."
+        "a_denied"
       );
       return;
     }
@@ -320,12 +320,12 @@ async function loginAdminWithFirebase() {
     closeAdminLoginPrompt();
 
     // onAuthStateChanged handles dashboard initialization.
-    showToast("Admin login successful!");
+    showToast(AT("loginSuccess"));
   } catch (error) {
     console.error("Admin login failed:", error.code);
 
     showAdminLoginError(
-      "Login failed. Please check your email and password."
+      "a_loginFailed"
     );
   } finally {
     setAdminLoginBusy(false);
@@ -344,7 +344,7 @@ async function logoutAdminFromFirebase() {
     DG.go("index.html");
   } catch (error) {
     console.error("Admin logout error:", error);
-    showToast("Logout failed. Please try again.");
+    showToast(AT("logoutFailed"));
   }
 }
 
@@ -395,6 +395,7 @@ function adminRerender() {
   }
 
   refreshFormTitle();
+  renderProductImages();
 
   setAdminNav(
     Boolean(
@@ -468,7 +469,7 @@ async function openAdminDashboard() {
     await Promise.all([startAdminProductsListener(), startAdminReviewsListener()]);
   } catch (error) {
     console.error("Firestore connection failed:", error);
-    showToast("Unable to connect to Firestore.");
+    showToast(AT("connectionFailed"));
   }
 }
 
@@ -739,7 +740,7 @@ function renderAdminReviewsList() {
             </span>
           </div>
           <span class="tabular" style="font-size:0.8rem;color:var(--color-text-light);">
-            ${adminEscape(review.date || "")}
+            ${adminEscape(localizeReviewDate(review))}
           </span>
         </div>
         <div class="admin-review-content-box">
@@ -858,7 +859,7 @@ async function startAdminReviewsListener() {
           );
 
           showToast(
-            "Could not load customer reviews."
+            AT("loadReviewsFailed")
           );
         }
       );
@@ -878,7 +879,7 @@ async function startAdminReviewsListener() {
     );
 
     showToast(
-      "Unable to connect to Firestore reviews."
+      AT("loadReviewsFailed")
     );
   }
 }
@@ -937,12 +938,12 @@ function setReviewActionBusy(id, busy) {
 
 async function performAdminReviewAction(id, action) {
   if (!adminAuthorizedNow()) {
-    showToast("Admin authorization required.");
+    showToast(AT("authRequired"));
     return;
   }
 
   if (!adminReviewsLoaded || !firestoreReviews) {
-    showToast("Reviews are still loading. Please wait.");
+    showToast(AT("reviewsLoading"));
     return;
   }
 
@@ -961,7 +962,7 @@ async function performAdminReviewAction(id, action) {
   );
 
   if (!review) {
-    showToast("Review not found.");
+    showToast(AT("reviewNotFound"));
     return;
   }
 
@@ -1048,7 +1049,7 @@ async function performAdminReviewAction(id, action) {
       generation === adminReviewsGeneration
     ) {
       showToast(
-        "Could not update review. Please try again."
+        AT("reviewUpdateFailed")
       );
     }
 
@@ -1099,6 +1100,7 @@ function renderAdminProductsList() {
       product.name?.si,
       product.name?.ta,
       product.category,
+      getCategoryName(product.category),
       product.weight
     ].join(" ").toLowerCase().includes(query);
   });
@@ -1129,11 +1131,11 @@ function renderAdminProductsList() {
     return `
       <tr>
         <td data-label="${label(0)}">
-          <img src="${image}" class="admin-product-thumb" alt="Product" onerror="imgFallback(this)">
+          <img src="${image}" class="admin-product-thumb" alt="${adminEscape(localizedField(product.name))}" onerror="imgFallback(this)">
         </td>
         <td data-label="${label(1)}">
-          <strong>${adminEscape(product.name?.en)}</strong><br>
-          <small style="color:#718096;">${adminEscape(product.name?.si)}</small>
+          <strong>${adminEscape(localizedField(product.name))}</strong>
+          ${currentLanguage !== "en" && product.name?.en && product.name.en !== localizedField(product.name) ? `<br><small style="color:#718096;">${adminEscape(product.name.en)}</small>` : ""}
           <label class="admin-switch">
             <input type="checkbox" data-toggle-id="${id}" ${available ? "checked" : ""} aria-label="${adminEscape(AT("switchAria", "Availability"))}">
             <span class="admin-switch-track"></span>
@@ -1148,7 +1150,7 @@ function renderAdminProductsList() {
         </td>
         <td data-label="${label(2)}">
           <span style="text-transform:capitalize;">
-            ${adminEscape(product.category)}
+            ${adminEscape(getCategoryName(product.category))}
           </span>
         </td>
         <td class="tabular" data-label="${label(3)}">
@@ -1187,14 +1189,18 @@ window.editProductInAdmin = function(id) {
     "form-prod-name-en": product.name?.en,
     "form-prod-name-si": product.name?.si,
     "form-prod-name-ta": product.name?.ta,
-    "form-prod-price": product.priceLkr ?? 600,
-    "form-prod-weight": product.weight || "250g",
+    "form-prod-price": product.priceLkr ?? "",
+    "form-prod-weight": product.weight || "",
     "form-prod-category": product.category || "traditional",
     "form-prod-image": product.image,
     "form-prod-desc-en": product.description?.en,
     "form-prod-desc-si": product.description?.si,
     "form-prod-desc-ta": product.description?.ta,
     "form-prod-addinfo-en": product.additionalInfo?.en,
+    "form-prod-addinfo-si": product.additionalInfo?.si,
+    "form-prod-addinfo-ta": product.additionalInfo?.ta,
+    "form-prod-tag-si": product.tagTranslations?.si,
+    "form-prod-tag-ta": product.tagTranslations?.ta,
     "form-prod-tag": product.tag
   };
 
@@ -1241,21 +1247,21 @@ window.deleteProductInAdmin = async function(id) {
 
   if (!product) return;
 
-  const name = product.name?.en || "this product";
+  const name = localizedField(product.name) || AT("thisProduct");
 
-  if (!confirm(`Permanently delete ${name}?`)) {
+  if (!confirm(atf("confirmDelete", {name}))) {
     return;
   }
 
   try {
     await firestoreProducts.deleteFirestoreProduct(id);
 
-    showToast("Product deleted successfully!");
+    showToast(AT("toastDeleted"));
   } catch (error) {
     console.error("Firestore delete failed:", error);
 
     showToast(
-      "Could not delete product. Please try again."
+      AT("deleteFailed")
     );
   }
 };
@@ -1279,13 +1285,13 @@ async function handleSaveProductForm(event) {
   if (adminProductSaving) return;
   if (adminImageUploading) {
     event.preventDefault();
-    showToast("Please wait until the image upload finishes.");
+    showToast(AT("waitUpload"));
     return;
   }
   event.preventDefault();
 
   if (!adminAuthorizedNow()) {
-    showToast("Admin authorization required.");
+    showToast(AT("authRequired"));
     return;
   }
 
@@ -1296,10 +1302,10 @@ async function handleSaveProductForm(event) {
   const nameEn = $("form-prod-name-en").value.trim();
 
   const nameSi =
-    $("form-prod-name-si").value.trim() || nameEn;
+    $("form-prod-name-si").value.trim();
 
   const nameTa =
-    $("form-prod-name-ta").value.trim() || nameEn;
+    $("form-prod-name-ta").value.trim();
 
   const priceLkr = Number(
     $("form-prod-price").value
@@ -1315,7 +1321,7 @@ async function handleSaveProductForm(event) {
     priceLkr <= 0
   ) {
     showToast(
-      "Please enter a valid product name, weight and price."
+      AT("invalidProduct")
     );
     return;
   }
@@ -1336,10 +1342,10 @@ async function handleSaveProductForm(event) {
   const descEn = $("form-prod-desc-en").value.trim();
 
   const descSi =
-    $("form-prod-desc-si").value.trim() || descEn;
+    $("form-prod-desc-si").value.trim();
 
   const descTa =
-    $("form-prod-desc-ta").value.trim() || descEn;
+    $("form-prod-desc-ta").value.trim();
 
   const addInfoEn = $("form-prod-addinfo-en").value.trim();
 
@@ -1368,10 +1374,11 @@ async function handleSaveProductForm(event) {
     },
     additionalInfo: {
       en: addInfoEn,
-      si: previous?.additionalInfo?.si || addInfoEn,
-      ta: previous?.additionalInfo?.ta || addInfoEn
+      si: $("form-prod-addinfo-si").value.trim(),
+      ta: $("form-prod-addinfo-ta").value.trim()
     },
     tag: $("form-prod-tag").value.trim(),
+    tagTranslations: {si: $("form-prod-tag-si").value.trim(), ta: $("form-prod-tag-ta").value.trim()},
     palette: $("form-prod-palette").value,
     colors: [1, 2, 3, 4].map(
       index => $("form-prod-c" + index).value
@@ -1381,7 +1388,7 @@ async function handleSaveProductForm(event) {
   };
 
   if (!adminProductsLoaded || !firestoreProducts) {
-    showToast("Products are still loading. Please wait.");
+    showToast(AT("productsLoading"));
     return;
   }
 
@@ -1406,7 +1413,7 @@ async function handleSaveProductForm(event) {
     console.error("Firestore product save failed:", error);
 
     showToast(
-      "Could not save product. Please try again."
+      AT("saveFailed")
     );
   } finally {
     adminProductSaving = false;
@@ -1415,27 +1422,6 @@ async function handleSaveProductForm(event) {
   }
 }
 
-// Restore Default Products
-function resetToDefaultInventory() {
-  if (!adminAuthorizedNow()) return;
-
-  if (!confirm(
-    AT("confirmReset", "Restore original products?")
-  )) {
-    return;
-  }
-
-  productsInventory = JSON.parse(
-    JSON.stringify(DEFAULT_PRODUCTS)
-  );
-
-  saveProductsInventory();
-  renderAdminProductsList();
-
-  showToast(
-    AT("toastReset", "Original products restored.")
-  );
-}
 
 // Review Filters
 function initializeReviewFilters() {
@@ -1602,7 +1588,7 @@ function initializeProductTableEvents() {
         !firestoreProducts
       ) {
         input.checked = !available;
-        showToast("Products are still loading. Please wait.");
+        showToast(AT("productsLoading"));
         return;
       }
 
@@ -1630,7 +1616,7 @@ function initializeProductTableEvents() {
 
         syncAvailabilitySwitch(input, !available);
         showToast(
-          "Could not update availability. Please try again."
+          AT("availabilityFailed")
         );
       } finally {
         adminPendingToggles.delete(id);
@@ -1850,7 +1836,7 @@ function renderProductImages() {
       (index === 0 ? " is-main" : "");
 
     const img = document.createElement("img");
-    img.alt = `Product photo ${index + 1}`;
+    img.alt = tf("productPhoto", {n:index+1});
     img.loading = "lazy";
     img.onerror = () => imgFallback(img);
     img.src = cld(url, 350);
@@ -1859,7 +1845,7 @@ function renderProductImages() {
     label.className = "admin-unified-image-label";
 
     label.textContent =
-      index === 0 ? "Main Image" : `Photo ${index + 1}`;
+      index === 0 ? AT("mainImage") : tf("photoNumber", {n:index+1});
 
     const actions = document.createElement("div");
     actions.className = "admin-unified-image-actions";
@@ -1867,11 +1853,11 @@ function renderProductImages() {
     const controls = [
       [
         "main",
-        index === 0 ? "Main Image" : "Set as Main",
-        index === 0 ? "Current main image" : "Set as main image",
+        index === 0 ? AT("mainImage") : AT("setMain"),
+        index === 0 ? AT("mainImage") : AT("setMain"),
         index === 0
       ],
-      ["remove", "Remove", "Remove image", false]
+      ["remove", AT("remove"), AT("remove"), false]
     ];
 
     controls.forEach(([action, text, title, disabled]) => {
@@ -1896,7 +1882,7 @@ function renderProductImages() {
   });
 
   count.textContent =
-    `${adminProductImages.length} / ${MAX_PRODUCT_IMAGES} images`;
+    atf("imageCount", {n:adminProductImages.length, max:MAX_PRODUCT_IMAGES});
 }
 
 function syncMainProductImage() {
@@ -1952,7 +1938,7 @@ function resetProductImageUpload() {
   if (fileInput) fileInput.value = "";
   if (progress) progress.value = 0;
   if (wrap) wrap.hidden = true;
-  if (status) status.textContent = "";
+  setLocalizedMessage(status, "");
 
   renderProductImages();
 }
@@ -1972,7 +1958,7 @@ function loadProductImages(product) {
 
 async function handleProductImageUpload() {
   if (!adminAuthorizedNow()) {
-    showToast("Admin authorization required.");
+    showToast(AT("authRequired"));
     return;
   }
 
@@ -1989,13 +1975,13 @@ async function handleProductImageUpload() {
 
   if (!files.length) {
     status.style.color = "#b91c1c";
-    status.textContent = "Please select images first.";
+    setLocalizedMessage(status, "a_selectImages");
     return;
   }
 
   if (files.length > MAX_PRODUCT_IMAGES) {
     status.style.color = "#b91c1c";
-    status.textContent = "Maximum 6 images allowed.";
+    setLocalizedMessage(status, "a_maxImages");
     return;
   }
 
@@ -2010,7 +1996,7 @@ async function handleProductImageUpload() {
   wrap.hidden = false;
 
   status.style.color = "#0a4023";
-  status.textContent = "Preparing images...";
+  setLocalizedMessage(status, "a_preparingImages");
 
   renderProductImages();
 
@@ -2036,8 +2022,7 @@ async function handleProductImageUpload() {
           progress.value =
             ((i + percent / 100) / files.length) * 100;
 
-          status.textContent =
-            `Uploading ${i + 1} of ${files.length}: ${percent}%`;
+          setLocalizedMessage(status, "a_uploadPct", {n:i+1,total:files.length,pct:percent});
         }
       );
 
@@ -2058,20 +2043,18 @@ async function handleProductImageUpload() {
 
     status.style.color = "#15803d";
 
-    status.textContent =
-      `${uploadedImages.length} image(s) uploaded successfully. Save product to apply changes.`;
+    setLocalizedMessage(status, "a_imagesUploaded", {n:uploadedImages.length});
 
     fileInput.value = "";
 
-    showToast("Product images uploaded successfully.");
+    showToast(AT("uploadToast"));
 
   } catch (error) {
     if (version === adminImageUploadVersion) {
       wrap.hidden = true;
       status.style.color = "#b91c1c";
 
-      status.textContent =
-        `${error.message || "Upload failed."} Existing product images unchanged.`;
+      setLocalizedMessage(status, localizedUploadError(error));
     }
 
     console.error("Product image upload failed:", error);
@@ -2107,9 +2090,7 @@ function initProductImageUpload() {
 
     status.style.color = "#0a4023";
 
-    status.textContent = files.length
-      ? `${files.length} image(s) selected. Main image: ${files[0].name}. Uploading will replace the current photo set.`
-      : "";
+    setLocalizedMessage(status, files.length ? "a_imagesSelected" : "", {n:files.length,name:files[0]?.name});
   });
 
   renderProductImages();
@@ -2186,8 +2167,7 @@ async function openAdminAboutManager() {
         const status = $("about-upload-status");
 
         if (status) {
-            status.textContent =
-                "Could not initialize About Us manager.";
+            setLocalizedMessage(status, "a_aboutInitFailed");
         }
     }
 }
