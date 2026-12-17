@@ -652,3 +652,87 @@
         animation: none !important;
     }
 }
+
+
+/* ===== CUSTOMER PENDING REVIEW PREVIEW ===== */
+
+.dg-pending-reviews {
+  display: grid;
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.dg-pending-heading {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #795600;
+}
+
+#product-detail-view .dg-pending-review {
+  background: #fffbeb;
+  border: 1px solid #e8c76b;
+  border-left: 4px solid #d4a017;
+  border-radius: 12px;
+  padding: 18px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dg-pending-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.dg-pending-badge {
+  display: inline-flex;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #fef0b8;
+  color: #785400;
+  font-size: .78rem;
+  font-weight: 700;
+}
+
+.dg-pending-location {
+  font-size: .82rem;
+  color: #756340;
+  margin: 4px 0 10px;
+}
+
+.dg-pending-notice {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff3cc;
+  color: #725300;
+  font-size: .85rem;
+  line-height: 1.6;
+}
+
+.dg-pending-notice p {
+  margin: 4px 0 0;
+}
+
+.dg-pending-dismiss {
+  background: transparent;
+  border: 0;
+  padding: 8px 0;
+  min-height: 44px;
+  color: #795600;
+  font-size: .8rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  #product-detail-view .dg-pending-review {
+    padding: 14px;
+  }
+
+  .dg-pending-top {
+    align-items: flex-start;
+  }
+}

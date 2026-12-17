@@ -148,7 +148,7 @@ const TRANSLATIONS = {
     lblReviewerLocation: "City / Location (e.g. Colombo, Kandy, Melbourne)",
     lblReviewTitle: "Review Headline *",
     lblReviewComment: "Your Detailed Feedback / Experience *",
-    btnSubmitReview: "Submit Review for Verification",
+    btnSubmitReview: "Submit Review",
     reviewPendingNotice: "Thank you for your feedback! Your review has been submitted for moderation and will appear once verified by our team.",
     noReviewsYet: "No customer reviews yet for this product. Be the first to share your experience!",
     verifiedBuyer: "Customer review",

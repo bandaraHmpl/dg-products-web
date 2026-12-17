@@ -10,6 +10,179 @@ let currentDetailQuantity = 1;
 
 let reviewSubmissionInProgress = false;
 
+/* ===== LOCAL PENDING REVIEW PREVIEWS ===== */
+
+const DG_PENDING_REVIEW_KEY = "dg_pending_review_previews_v1";
+const DG_PENDING_REVIEW_TTL = 7 * 24 * 60 * 60 * 1000;
+let dgPendingMemory = [];
+
+function pendingReviewText(key) {
+  const labels = {
+    en: {
+      heading: "Your submitted reviews",
+      pending: "Pending Approval",
+      notice: "Submitted successfully. Your review will appear publicly after approval.",
+      private: "This preview is stored in this browser only.",
+      dismiss: "Hide preview",
+      approvedOnly: "No published reviews yet."
+    },
+    si: {
+      heading: "ඔබ යොමු කළ අදහස්",
+      pending: "අනුමැතිය අපේක්ෂාවෙන්",
+      notice: "සාර්ථකව යොමු කරන ලදී. අනුමැතියෙන් පසු ඔබේ අදහස ප්‍රසිද්ධියේ දිස්වනු ඇත.",
+      private: "මෙම පෙරදසුන මෙම බ්‍රවුසරයේ පමණක් දිස්වේ.",
+      dismiss: "පෙරදසුන සඟවන්න",
+      approvedOnly: "තවමත් ප්‍රසිද්ධ කළ අදහස් නොමැත."
+    },
+    ta: {
+      heading: "நீங்கள் சமர்ப்பித்த மதிப்புரைகள்",
+      pending: "ஒப்புதல் நிலுவையில்",
+      notice: "வெற்றிகரமாக சமர்ப்பிக்கப்பட்டது. ஒப்புதலுக்குப் பிறகு உங்கள் மதிப்புரை பொதுவில் தோன்றும்.",
+      private: "இந்த முன்னோட்டம் இந்த உலாவியில் மட்டுமே தெரியும்.",
+      dismiss: "முன்னோட்டத்தை மறை",
+      approvedOnly: "இதுவரை வெளியிடப்பட்ட மதிப்புரைகள் இல்லை."
+    }
+  };
+
+  return (labels[currentLanguage] || labels.en)[key] || key;
+}
+
+function readPendingReviewPreviews() {
+  let stored = [];
+
+  try {
+    const parsed = JSON.parse(
+      localStorage.getItem(DG_PENDING_REVIEW_KEY) || "[]"
+    );
+
+    if (Array.isArray(parsed)) stored = parsed;
+  } catch (_) {}
+
+  const combined = new Map();
+
+  [...stored, ...dgPendingMemory].forEach(r => {
+    if (
+      r &&
+      typeof r.id === "string" &&
+      typeof r.productId === "string" &&
+      Number.isInteger(r.rating) &&
+      r.rating >= 1 &&
+      r.rating <= 5 &&
+      Number.isFinite(r.savedAt) &&
+      Date.now() - r.savedAt < DG_PENDING_REVIEW_TTL
+    ) {
+      combined.set(r.id, r);
+    }
+  });
+
+  return [...combined.values()]
+    .sort((a, b) => b.savedAt - a.savedAt)
+    .slice(0, 20);
+}
+
+function savePendingReviewPreviews(reviews) {
+  dgPendingMemory = reviews.slice(0, 20);
+
+  try {
+    localStorage.setItem(
+      DG_PENDING_REVIEW_KEY,
+      JSON.stringify(dgPendingMemory)
+    );
+  } catch (_) {}
+}
+
+function rememberPendingReview(review) {
+  savePendingReviewPreviews([
+    review,
+    ...readPendingReviewPreviews().filter(r => r.id !== review.id)
+  ]);
+}
+
+function getPendingReviewPreviews(productId, approvedReviews) {
+  const approvedIds = new Set(approvedReviews.map(r => r.id));
+
+  const remaining = readPendingReviewPreviews().filter(
+    r => !approvedIds.has(r.id)
+  );
+
+  savePendingReviewPreviews(remaining);
+
+  return remaining.filter(r => r.productId === productId);
+}
+
+function renderPendingReviewPreviews(reviews) {
+  if (!reviews.length) return "";
+
+  return `
+    <section class="dg-pending-reviews">
+      <h4 class="dg-pending-heading">
+        ${pendingReviewText("heading")}
+      </h4>
+
+      ${reviews.map(r => `
+        <article class="testimonial-card dg-pending-review">
+          <div class="dg-pending-top">
+            <strong>${escapeReviewHtml(r.reviewerName)}</strong>
+            <span class="dg-pending-badge">
+              ${pendingReviewText("pending")}
+            </span>
+          </div>
+
+          ${r.location ? `
+            <p class="dg-pending-location">
+              ${escapeReviewHtml(r.location)}
+            </p>
+          ` : ""}
+
+          <div class="stars-row">
+            ${renderStarsHtml(r.rating)}
+          </div>
+
+          <h4 class="testimonial-title">
+            ${escapeReviewHtml(r.title)}
+          </h4>
+
+          <p class="testimonial-comment">
+            ${escapeReviewHtml(r.comment)}
+          </p>
+
+          <div class="dg-pending-notice">
+            <strong>${pendingReviewText("notice")}</strong>
+            <p>${pendingReviewText("private")}</p>
+          </div>
+
+          <button type="button"
+                  class="dg-pending-dismiss"
+                  data-pending-id="${escapeReviewHtml(r.id)}">
+            ${pendingReviewText("dismiss")}
+          </button>
+        </article>
+      `).join("")}
+    </section>
+  `;
+}
+
+window.addEventListener("storage", event => {
+  if (event.key === DG_PENDING_REVIEW_KEY || event.key === null) {
+    dgPendingMemory = [];
+    renderProductPage();
+  }
+});
+
+document.addEventListener("click", event => {
+  const button = event.target.closest?.(".dg-pending-dismiss");
+  if (!button) return;
+
+  const id = button.dataset.pendingId;
+
+  savePendingReviewPreviews(
+    readPendingReviewPreviews().filter(r => r.id !== id)
+  );
+
+  renderProductPage();
+});
+
+
 /* ===== CUSTOMER REVIEW XSS PROTECTION ===== */
 
 function escapeReviewHtml(value) {
@@ -133,12 +306,16 @@ function renderProductDetail(product) {
 
   const ratingStats = getProductRatingStats(product.id);
   const approvedReviews = getApprovedReviewsForProduct(product.id);
+  const pendingPreviews = getPendingReviewPreviews(
+    product.id,
+    approvedReviews
+  );
 
   let testimonialsHtml = "";
   if (approvedReviews.length === 0) {
     testimonialsHtml = `
       <div class="no-reviews-box">
-        <p>${getTranslation("noReviewsYet")}</p>
+        <p>${pendingPreviews.length ? pendingReviewText("approvedOnly") : getTranslation("noReviewsYet")}</p>
       </div>
     `;
   } else {
@@ -365,6 +542,7 @@ function renderProductDetail(product) {
               </form>
             </div>
 
+            ${renderPendingReviewPreviews(pendingPreviews)}
             <div class="testimonials-list">
               ${testimonialsHtml}
             </div>
@@ -531,7 +709,7 @@ function renderProductDetail(product) {
       const { submitReview } =
         await import("./firestore-reviews.js");
 
-      await submitReview({
+      const submittedReview = await submitReview({
         productId: product.id,
         reviewerName,
         location,
@@ -539,6 +717,18 @@ function renderProductDetail(product) {
         comment,
         rating
       });
+
+      rememberPendingReview({
+        id: submittedReview.id,
+        productId: product.id,
+        reviewerName,
+        location,
+        title,
+        comment,
+        rating,
+        savedAt: Date.now()
+      });
+
 
       writeReviewCard?.classList.remove("open");
 
