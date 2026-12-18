@@ -6774,3 +6774,44 @@ body[data-page="about"] #cert-grid .cert-title {
         transform: none !important;
     }
 }
+
+/* ===== DG Dynamic Gallery Rotation ===== */
+
+.about-gallery-item.dg-rotating-photo {
+    position: relative;
+    isolation: isolate;
+}
+
+.about-gallery-item.dg-rotating-photo
+img.dg-gallery-incoming {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: cover;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0;
+}
+
+.dg-gallery-pause {
+    grid-column: 1 / -1;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #dce5dd;
+    border-radius: 50%;
+    background: #fff;
+    color: #10452a;
+    cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dg-gallery-pause {
+        display: none;
+    }
+}

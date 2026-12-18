@@ -108,7 +108,7 @@ function renderBusinessPhotos() {
         );
     }
 
-    photos.forEach((url, index) => {
+    photos.slice(0, 8).forEach((url, index) => {
         const target = index < 3 ? gallery : heritage;
 
         const button = document.createElement("button");
@@ -132,13 +132,25 @@ function renderBusinessPhotos() {
         button.appendChild(image);
 
         button.addEventListener("click", () => {
-            openAboutLightbox(url, alt, button);
+            openAboutLightbox(
+                button.dataset.galleryUrl || url,
+                button.getAttribute("aria-label") || alt,
+                button
+            );
         });
 
         target.appendChild(button);
     });
 
     updateVisibility();
+
+    DGGalleryRotation(
+        gallery,
+        photos,
+        8,
+        null,
+        heritage
+    );
 }
 
 function renderPublicCertificates() {

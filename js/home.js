@@ -384,7 +384,7 @@ function renderHomeAboutGallery(content) {
     const layout = gallery.closest(".about-grid");
 
     const photos = Array.isArray(content?.photos)
-        ? content.photos.slice(0, 3)
+        ? content.photos
         : [];
 
     gallery.replaceChildren();
@@ -401,7 +401,7 @@ function renderHomeAboutGallery(content) {
         );
     }
 
-    photos.forEach((url, index) => {
+    photos.slice(0, 3).forEach((url, index) => {
         const link = document.createElement("a");
 
         link.className = "about-gallery-item";
@@ -433,6 +433,8 @@ function renderHomeAboutGallery(content) {
     });
 
     syncLayout();
+
+    DGGalleryRotation(gallery, photos, 3);
 }
 
 async function initializeHomeAboutGallery() {
