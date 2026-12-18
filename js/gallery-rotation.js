@@ -14,7 +14,18 @@
             previous.control?.remove();
         }
 
-        const pool = [...new Set(photos)];
+        function photoKey(url) {
+    try {
+        const parsed = new URL(url, location.href);
+        return parsed.origin + parsed.pathname;
+    } catch {
+        return String(url).split("?")[0];
+    }
+}
+
+const pool = [...new Map(
+    photos.map(url => [photoKey(url), url])
+).values()];
 
         const cards = [
             ...root.querySelectorAll(".about-gallery-item"),
@@ -69,57 +80,33 @@
                 secondary?.matches(":hover, :focus-within");
         }
 
-        const control = document.createElement("button");
-        control.type = "button";
-        control.className = "dg-gallery-pause";
-
-        function updateControl() {
-            const lang = document.documentElement.lang;
-            const labels = {
-                en: ["Pause photos", "Play photos"],
-                si: ["\u0DA1\u0DCF\u0DBA\u0DCF\u0DBB\u0DD6\u0DB4 \u0DB1\u0DC0\u0DAD\u0DB1\u0DCA\u0DB1", "\u0DA1\u0DCF\u0DBA\u0DCF\u0DBB\u0DD6\u0DB4 \u0DB0\u0DC0\u0DB1\u0DCA\u0DB1"],
-                ta: ["\u0BAA\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BC8 \u0BA8\u0BBF\u0BB1\u0BC1\u0BA4\u0BCD\u0BA4\u0BC1", "\u0BAA\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BC8 \u0B87\u0BAF\u0B95\u0BCD\u0B95\u0BC1"]
-            };
-
-            const label = (labels[lang] || labels.en)[
-                state.paused ? 1 : 0
-            ];
-
-            control.textContent = state.paused ? "\u25B6" : "\u275A\u275A";
-            control.title = label;
-            control.setAttribute("aria-label", label);
-        }
-
-        control.addEventListener("click", () => {
-            state.paused = !state.paused;
-            updateControl();
-        });
-
-        updateControl();
-        root.parentElement.appendChild(control);
-        state.control = control;
-
         async function tick() {
-            updateControl();
+
 
             if (isPaused() || state.busy) return;
 
-            let index = -1;
+            const available = cards
+                .map((card, index) => ({card, index}))
+                .filter(item =>
+                    item.card.isConnected &&
+                    isVisible(item.card)
+                );
 
-            for (let i = 0; i < cards.length; i++) {
-                const candidate = (cursor + i) % cards.length;
+            if (!available.length) return;
 
-                if (cards[candidate].isConnected &&
-                    isVisible(cards[candidate])) {
-                    index = candidate;
-                    break;
-                }
-            }
+            const alternatives = available.filter(
+                item => item.index !== state.lastSlot
+            );
 
-            if (index < 0) return;
+            const choices = alternatives.length
+                ? alternatives
+                : available;
 
-            cursor = (index + 1) % cards.length;
+            const index = choices[
+                Math.floor(Math.random() * choices.length)
+            ].index;
 
+            state.lastSlot = index;
             const card = cards[index];
             const oldImage = card.querySelector("img");
 
@@ -127,17 +114,27 @@
 
             const visibleUrls = new Set(
                 cards.filter(c => c.isConnected)
-                    .map(c => c.dataset.galleryUrl)
+                    .map(c => photoKey(c.dataset.galleryUrl))
             );
 
             const candidates = pool
-                .filter(url => !visibleUrls.has(url))
+                .filter(url => !visibleUrls.has(photoKey(url)))
                 .sort((a, b) =>
                     (history[index].get(a) || 0) -
                     (history[index].get(b) || 0)
                 );
 
-            const url = candidates[0];
+            const minimum = candidates.length
+    ? (history[index].get(candidates[0]) || 0)
+    : 0;
+
+const randomPool = candidates.filter(
+    url => (history[index].get(url) || 0) === minimum
+);
+
+const url = randomPool[
+    Math.floor(Math.random() * randomPool.length)
+];
 
             if (!url) return;
 
