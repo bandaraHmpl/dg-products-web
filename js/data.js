@@ -1149,3 +1149,8 @@ const TRANSLATIONS = {
     a_uploadCancelled: "பதிவேற்றம் ரத்தானது."
   }
 };
+
+// Policy navigation and review notice.
+Object.assign(TRANSLATIONS.en, {"navPolicies": "Privacy & Business Policies", "reviewPrivacy": "Approved reviews may be shown publicly with your name and location. Please do not include private details.", "policyDraft": "Draft preview for client approval."});
+Object.assign(TRANSLATIONS.si, {"navPolicies": "පෞද්ගලිකත්ව හා ව්‍යාපාරික ප්‍රතිපත්ති", "reviewPrivacy": "අනුමත අදහස් නම සහ ප්‍රදේශය සමඟ ප්‍රසිද්ධ විය හැක. පෞද්ගලික තොරතුරු ඇතුළත් නොකරන්න.", "policyDraft": "සේවාදායකයාගේ අනුමැතිය සඳහා පෙරදසුන."});
+Object.assign(TRANSLATIONS.ta, {"navPolicies": "தனியுரிமை மற்றும் வணிகக் கொள்கைகள்", "reviewPrivacy": "அங்கீகரிக்கப்பட்ட மதிப்புரைகள் பெயர் மற்றும் இடத்துடன் பொதுவில் தெரியலாம். தனிப்பட்ட விவரங்களைச் சேர்க்க வேண்டாம்.", "policyDraft": "வாடிக்கையாளர் ஒப்புதலுக்கான வரைவு."});

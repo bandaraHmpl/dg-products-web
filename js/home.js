@@ -331,10 +331,11 @@ function initSplash() {
     if (splash.classList.contains("fade-out")) return;
     splash.classList.add("fade-out");
     try { sessionStorage.setItem("dg_splash_seen", "1"); } catch (e) {}
-    setTimeout(() => { splash.style.display = "none"; }, 800);
+    setTimeout(() => { splash.style.display = "none"; }, 250);
   };
   document.getElementById("splash-skip-btn")?.addEventListener("click", dismiss);
-  setTimeout(dismiss, 2400);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) dismiss();
+  else setTimeout(dismiss, 900);
 }
 
 /* Phones only: after a little scrolling, a floating "Shop" button slides up */

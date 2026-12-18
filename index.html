@@ -10,15 +10,17 @@
 
 
 
-    <link rel="icon" type="image/png" href="data:," />
+    <link rel="icon" type="image/png" href="images/logo.png" />
     <meta name="theme-color" content="#0A4023" />
+    <link rel="preconnect" href="https://res.cloudinary.com" />
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
     <script>try { if (sessionStorage.getItem("dg_splash_seen")) document.documentElement.classList.add("no-splash"); } catch (e) {}</script>
-    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/styles.css?v=20261218-perf1" />
     <noscript><style>#page-loader, #intro-splash { display: none !important; }</style></noscript>
-    <script defer src="js/data.js?v=20261218-regfix"></script>
-    <script defer src="js/common.js"></script>
-    <script defer src="js/gallery-rotation.js"></script>
-    <script defer src="js/home.js"></script>
+    <script defer src="js/data.js?v=20261218-handover1"></script>
+    <script defer src="js/common.js?v=20261218-handover1"></script>
+    <script defer src="js/gallery-rotation.js?v=20261218-audit1"></script>
+    <script defer src="js/home.js?v=20261218-perf1"></script>
       <title>DG PRODUCTS | Authentic Sri Lankan Flavours</title>
     <meta name="description" content="Discover traditional lime pickle, Ceylon cinnamon, sambals and cinnamon tea from DG PRODUCTS, Mahiyanganaya." />
     <meta property="og:title" content="DG PRODUCTS | Authentic Sri Lankan Flavours" />
@@ -33,6 +35,31 @@
     <meta name="twitter:image" content="https://dg-products.web.app/images/logo.png" />
     <link rel="canonical" href="https://dg-products.web.app/" />
     <meta property="og:url" content="https://dg-products.web.app/" />
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://dg-products.web.app/#organization",
+      "name": "DG PRODUCTS",
+      "url": "https://dg-products.web.app/",
+      "logo": "https://dg-products.web.app/images/logo.png",
+      "email": "dgproducts.dg@gmail.com",
+      "telephone": "+94752264199"
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://dg-products.web.app/#website",
+      "name": "DG PRODUCTS",
+      "url": "https://dg-products.web.app/",
+      "publisher": {
+        "@id": "https://dg-products.web.app/#organization"
+      }
+    }
+  ]
+}
+    </script>
 </head>
   <body data-page="home">
     <div id="page-loader" aria-hidden="true">
@@ -54,7 +81,7 @@
             class="splash-logo-img"
           />
         </div>
-        <h1 class="splash-brand-title">DG PRODUCTS</h1>
+        <div class="splash-brand-title">DG PRODUCTS</div>
 
         <div class="splash-loader-bar">
           <div class="splash-loader-progress"></div>

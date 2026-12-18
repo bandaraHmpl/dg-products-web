@@ -104,7 +104,7 @@ a {
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.8s ease;
+  transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.25s ease;
 }
 
 #intro-splash.fade-out {
@@ -131,7 +131,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: splashPop 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: splashPop 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .splash-logo-ring {
@@ -167,7 +167,7 @@ a {
   text-transform: uppercase;
   margin-bottom: 6px;
   color: #ffffff;
-  animation: splashFadeUp 1s ease 0.3s forwards;
+  animation: splashFadeUp 0.4s ease 0.1s forwards;
   opacity: 0;
 }
 
@@ -209,7 +209,7 @@ a {
   height: 100%;
   background: linear-gradient(90deg, var(--color-brand-accent), #B5DDA1);
   transform-origin: left;
-  animation: splashProgress 2.2s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation: splashProgress 0.85s cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 
 .splash-skip-btn {
@@ -2715,7 +2715,7 @@ html.no-splash #intro-splash { display: none; }
   background: radial-gradient(circle at 50% 38%, #78B83D 0%, #0A4023 38%, #062D19 100%);
   opacity: 1;
   visibility: visible;
-  transition: opacity 0.4s ease, visibility 0.4s ease;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
 }
 
 .pl-logo {
@@ -2787,7 +2787,7 @@ html.page-leaving #page-loader {
   transition-duration: 0.25s;
 }
 
-html.page-ready main { animation: pageIn 0.5s ease both; }
+html.page-ready main { animation: pageIn 0.2s ease both; }
 
 @keyframes plSlide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
 @keyframes plPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.94); } }
@@ -6814,4 +6814,10 @@ img.dg-gallery-incoming {
     .dg-gallery-pause {
         display: none;
     }
+}
+
+/* Fast transitions without forced motion; the product carousel is unchanged. */
+@media (prefers-reduced-motion: reduce) {
+  #intro-splash, #page-loader { transition: none !important; }
+  #intro-splash * { animation-duration: 0s !important; animation-delay: 0s !important; }
 }

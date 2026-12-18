@@ -104,8 +104,9 @@ function lum(hex) {
   return 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
 }
 function paletteFor(p) {
-  if (Array.isArray(p.colors) && p.colors.length === 4) return p.colors;
-  return (PRODUCT_PALETTES[p.palette] || PRODUCT_PALETTES.lime).colors;
+  if (Array.isArray(p.colors) && p.colors.length === 4 &&
+      p.colors.every(color => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color))) return p.colors;
+  return (Object.hasOwn(PRODUCT_PALETTES, p.palette) ? PRODUCT_PALETTES[p.palette] : PRODUCT_PALETTES.lime).colors;
 }
 // CSS variables for a product's cards / detail page / banner slide
 function paletteStyle(p) {
@@ -128,7 +129,7 @@ let firestoreReviewsLoaded = false;
 let firestoreReviewsFailed = false;
 
 async function startPublicReviewsLiveSync() {
-  if (!["home", "shop", "product"].includes(DG.page())) {
+  if (!["shop", "product"].includes(DG.page())) {
     return;
   }
 
@@ -144,7 +145,9 @@ async function startPublicReviewsLiveSync() {
 
     firestoreReviewsUnsubscribe = listenToApprovedReviews(
       (reviews) => {
-        productReviews = Array.isArray(reviews) ? reviews : [];
+        const nextReviews = Array.isArray(reviews) ? reviews : [];
+        if (firestoreReviewsLoaded && JSON.stringify(productReviews) === JSON.stringify(nextReviews)) return;
+        productReviews = nextReviews;
 
         firestoreReviewsLoaded = true;
         firestoreReviewsFailed = false;
@@ -336,6 +339,9 @@ async function startPublicProductsLiveSync() {
 
 
 function formatPrice(priceInLkr) {
+  if (typeof priceInLkr !== "number" && typeof priceInLkr !== "string") return "—";
+  priceInLkr = Number(priceInLkr);
+  if (!Number.isFinite(priceInLkr) || priceInLkr < 0) return "—";
   if (currentCurrency === "USD") {
     const usd = (priceInLkr / EXCHANGE_RATE_USD_TO_LKR).toFixed(2);
     return `$${usd}`;
@@ -582,7 +588,7 @@ function footerHtml() {
           </div>
           <div>
             <h4 class="footer-heading" data-i18n="footerLinksTitle">Quick Links</h4>
-            <ul class="footer-links-list">${links}</ul>
+            <ul class="footer-links-list">${links}<li><a href="policies.html" class="footer-link" data-i18n="navPolicies">${getTranslation("navPolicies", "Privacy &amp; Business Policies")}</a></li></ul>
           </div>
           <div>
             <h4 class="footer-heading" data-i18n="footerHoursTitle">Delivery & Hours</h4>
@@ -685,8 +691,8 @@ function bindAdminQuickTap() {
    - leaving a page: overlay fades in, then we navigate
    - new page: overlay fades out once the page is ready
    ============================================================ */
-const LOADER_MIN_MS = 450;     // shortest time the loader stays visible on arrival
-const LEAVE_MS = 260;          // fade-in time before navigating away
+const LOADER_MIN_MS = 80;      // shortest time the loader stays visible on arrival
+const LEAVE_MS = 90;           // fade-in time before navigating away
 
 function goTo(href) {
   const root = document.documentElement;

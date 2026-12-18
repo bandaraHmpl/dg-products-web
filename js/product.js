@@ -531,6 +531,7 @@ function renderProductDetail(product) {
                   <textarea id="rev-form-comment" maxlength="1000" class="form-control" rows="3" required placeholder="${reviewText("comment")}"></textarea>
                 </div>
 
+                <p style="font-size:0.85rem;line-height:1.65;margin-top:12px;">${escapeHtml(getTranslation("reviewPrivacy"))} <a href="policies.html" target="_blank" rel="noopener" style="text-decoration:underline;">${escapeHtml(getTranslation("navPolicies"))}</a></p>
                 <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:16px;">
                   <button type="button" id="rev-form-cancel-btn" class="btn-secondary" style="font-size:0.85rem; padding:8px 16px;">
                     ${getTranslation("btnCancelReview")}
@@ -796,7 +797,7 @@ ${prompt}
 
 /* Link to one product (always the clean  product.html?id=...  form) */
 function productUrl(product) {
-  return new URL("product.html?id=" + encodeURIComponent(product.id), window.location.href).href;
+  return new URL("product.html?id=" + encodeURIComponent(product.id), "https://dg-products.web.app/").href;
 }
 
 /* Share button: phone share sheet when available, otherwise WhatsApp */
@@ -826,7 +827,7 @@ function updateProductMeta(product) {
   const name = localizedField(product.name);
   const desc = localizedField(product.description).slice(0, 160);
   const url = productUrl(product);
-  const image = new URL(cld(product.image, 1200), window.location.href).href;
+  const image = new URL(cld(product.image || "images/logo.png", 1200), "https://dg-products.web.app/").href;
 
   document.title = `${name} | ${BRAND_INFO.name}`;
   upsertMeta("name", "description", desc);
@@ -834,6 +835,10 @@ function updateProductMeta(product) {
   upsertMeta("property", "og:description", desc);
   upsertMeta("property", "og:image", image);
   upsertMeta("property", "og:url", url);
+  upsertMeta("property", "og:image:alt", name);
+  upsertMeta("name", "twitter:title", `${name} | ${BRAND_INFO.name}`);
+  upsertMeta("name", "twitter:description", desc);
+  upsertMeta("name", "twitter:image", image);
 
   let canon = document.head.querySelector('link[rel="canonical"]');
   if (!canon) { canon = document.createElement("link"); canon.rel = "canonical"; document.head.appendChild(canon); }
@@ -856,7 +861,8 @@ function updateProductMeta(product) {
       availability: isProductAvailable(product) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
     }
   };
-  if (isProductComingSoon(product)) delete ld.offers; if (stats.count > 0) {
+  if (isProductComingSoon(product) || !Number.isFinite(Number(product.priceLkr)) || Number(product.priceLkr) <= 0) delete ld.offers;
+  if (stats.count > 0) {
     ld.aggregateRating = { "@type": "AggregateRating", ratingValue: stats.average, reviewCount: stats.count };
   }
   let script = document.getElementById("product-jsonld");

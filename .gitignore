@@ -67,3 +67,8 @@ node_modules/
 
 # dataconnect generated files
 .dataconnect
+
+# DG generated Firebase Hosting payload
+/hosting-public/
+/.dg-hosting-build-*/
+/.dg-hosting-old-*/

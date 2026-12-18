@@ -16,6 +16,13 @@ function validImageUrl(value) {
         && /^https:\/\/res\.cloudinary\.com\/s5fbg7fh\/image\/upload\/[A-Za-z0-9_./,%=-]+$/.test(value);
 }
 
+// Ignore version / delivery transformations when identifying the same asset.
+function galleryPhotoIdentity(url) {
+    const path = new URL(url).pathname.split("/image/upload/")[1] || "";
+    const version = path.match(/(?:^|\/)v\d+\/(.+)$/);
+    return (version ? version[1] : path).replace(/\.(?:jpe?g|png|webp|avif)$/i, "");
+}
+
 function normalizeTitle(value) {
     return typeof value === "string"
         ? value.trim().slice(0, 150)
@@ -24,7 +31,7 @@ function normalizeTitle(value) {
 
 function normalizeAboutContent(data = {}) {
     const photos = Array.isArray(data.photos)
-        ? [...new Set(data.photos.filter(validImageUrl))]
+        ? [...new Map(data.photos.filter(validImageUrl).map(url => [galleryPhotoIdentity(url), url])).values()]
         : [];
 
     let certificates = [];
