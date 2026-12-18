@@ -17,7 +17,7 @@ const BRAND_INFO = {
   email: "dgproducts.dg@gmail.com",
   phoneDisplay: "075 226 4199",
   address: "Galbokka, Hewanwatta, Mahiyanganaya, Sri Lanka",
-  regNo: "U/1/6/රෙදි/727"
+  regNo: "U/1/6/රිදී/727"
 };
 
 /* ============================================================
@@ -104,7 +104,7 @@ const TRANSLATIONS = {
     thOrigin: "Origin",
     thRegNo: "Govt Registration",
     originText: "Galbokka, Hewanwatta, Mahiyanganaya, Sri Lanka",
-    regNoText: "U/1/6/රෙදි/727",
+    regNoText: "U/1/6/රිදී/727",
 
     certKicker: "Trust & Quality",
     aboutHeritageTitle: "Our Ingredients & Heritage",
@@ -475,7 +475,7 @@ const TRANSLATIONS = {
     thOrigin: "නිෂ්පාදනය",
     thRegNo: "ලියාපදිංචි අංකය",
     originText: "ගල්බොක්ක, හේවන්වත්ත, මහියංගනය, ශ්‍රී ලංකාව",
-    regNoText: "U/1/6/රෙදි/727",
+    regNoText: "U/1/6/රිදී/727",
 
     certKicker: "විශ්වාසය සහ ගුණාත්මකභාවය",
     aboutHeritageTitle: "අපගේ අමුද්‍රව්‍ය සහ උරුමය",
@@ -846,7 +846,7 @@ const TRANSLATIONS = {
     thOrigin: "உற்பத்தி",
     thRegNo: "பதிவு எண்",
     originText: "கல்பொக்க, ஹேவன்வத்த, மஹியங்கனை, இலங்கை",
-    regNoText: "U/1/6/ரெதி/727",
+    regNoText: "U/1/6/රිදී/727",
 
     certKicker: "நம்பிக்கை & தரம்",
     aboutHeritageTitle: "எமது மூலப்பொருட்களும் பாரம்பரியமும்",
